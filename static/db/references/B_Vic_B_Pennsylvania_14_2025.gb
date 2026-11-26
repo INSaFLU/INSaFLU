@@ -1,0 +1,843 @@
+LOCUS       1                2367 bp    cRNA    linear   VRL 02-JUN-2025
+DEFINITION  Influenza B virus (B/Pennsylvania/14/2025) segment 2 polymerase PB2
+            (PB2) gene, complete cds.
+TITLE       Influenza B virus (B/Pennsylvania/14/2025) segment 2 polymerase PB2
+ACCESSION   PV725359
+VERSION     PV725359.1
+KEYWORDS    .
+SOURCE      Influenza B virus
+  ORGANISM  Influenza B virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Betainfluenzavirus; Betainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 2367)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 2367)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (02-JUN-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19854596
+            NAME             :: B/Pennsylvania/14/2025
+            TYPE             :: B
+            Segment_name     :: PB2
+            HOST_AGE         :: 7
+            HOST_SEX         :: M
+            PASSAGE          :: Original
+            LOCATION         :: United States / Pennsylvania
+            COLLECT_DATE     :: 22-Mar-2025
+            Lineage          :: Victoria
+            SPECIMEN_ID      :: M25006558 ORIGINAL
+            SENDER_LAB       :: Pennsylvania Department of Health
+            SEQLAB_SAMPLE_ID :: 3032560806
+            EPI_SEQUENCE_ID  :: EPI4302368
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..2367
+                     /organism="Influenza B virus"
+                     /mol_type="viral cRNA"
+                     /strain="B/Pennsylvania/14/2025"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11520"
+                     /segment="2"
+                     /geo_loc_name="USA: Pennsylvania"
+                     /collection_date="22-Mar-2025"
+                     /note="passage details:Original;Victoria"
+     gene            10..2322
+                     /gene="PB2"
+     CDS             10..2322
+                     /gene="PB2"
+                     /codon_start=1
+                     /product="polymerase PB2"
+                     /protein_id="XUM69777.1"
+                     /translation="MTLAKIELLKQLLRDNEAKTVLKQTTVDQYNIIRKFNTSRIEKN
+                     PSLRMKWAMCSNFPLALTKGDMANRIPLEYKGIQLKTNAEDIGTKGQMCSIAAVTWWN
+                     TYGPIGDTEGFERVYESFFLRKMRLDNATWGRITFGPVERVRKRVLLNPLTKEMPPDE
+                     ASNVIMEILFPKEAGIPRESTWIHRELIKEKREKLKGTMITPIVLAYMLERELVARRR
+                     FLPVAGATSAEFIEMLHCLQGENWRQIYHPGGNKLTESRSQSMIVACRKIIRRSIVAS
+                     NPLELAVEIANKTVIDTEPLKSCLAAIDGGDVACDIIRAALGLKIRQRQRFGRLELKR
+                     ISGRGFKNDEEILIGNGTIQKIGIWDGEEEFHVRCGECRGILKKSKMKLEKLLINSAK
+                     KEDMRDLIILCMVFSQDTRMFQGVRGEINFLNRAGQLLSPMYQLQRYFLNRSNDLFDQ
+                     WGYEESPKASELHGINESMNASDYTLKGIVVTRNVIDDFSSTETEKVSITKNLSLIKR
+                     TGEVIMGANDVSELESQAQLMITYDTPKMWEMGTTKELVQNTYQWVLKNLVTLKAQFL
+                     LGKEDMFQWDAFEAFESIIPQKMAGQYSGFARAVLKQMRDQEVMKTDQFIKLLPFCFS
+                     PPKLRSNGEPYQFLKLVLKGGGENFIEVRKGSPLFSYNPQTEVLTICGRMMSLKGKIE
+                     DEERNRSMGNAVLAGFLVSGKYDPDLGDFKTIEELEKLKPGEKANILLYQGKPVKVVK
+                     RKRYSALSNDISQGIKRQRMTVESMGWALS"
+ORIGIN
+
+        1 gttttcaaga tgacattagc caaaattgaa ttgttaaaac aactgctaag ggacaatgag
+       61 gccaaaacag ttttgaagca aacaacagta gaccaatata acataataag aaaattcaat
+      121 acatcaagga ttgaaaagaa tccttcacta aggatgaagt gggccatgtg ttctaacttt
+      181 cccttggctc taaccaaggg cgatatggca aacagaatcc ccttggaata caaagggata
+      241 caactcaaaa caaatgctga agacatagga accaaaggcc aaatgtgctc aatagcagca
+      301 gttacatggt ggaatacata tggaccaata ggagacactg aaggttttga aagggtctac
+      361 gaaagctttt ttctcagaaa aatgagactt gacaacgcca cttggggccg gataactttt
+      421 ggcccagttg aaagagtgag aaaaagagta ctactaaacc ctctcaccaa ggaaatgcct
+      481 ccggatgagg cgagcaatgt gataatggaa atattgtttc ctaaagaagc aggaatacca
+      541 agagaatcca cttggataca tagggaactg ataaaagaaa agagagaaaa actgaaaggg
+      601 acaatgataa ctccaatagt actggcatac atgcttgaaa gagaactggt tgctcgaaga
+      661 agattcttgc cagtggcagg agcaacatca gctgagttca tagaaatgct gcactgctta
+      721 caaggtgaaa attggagaca aatatatcac ccaggaggga ataaattaac tgaatccagg
+      781 tctcaatcaa tgatagtagc ttgtaggaaa ataatcagaa gatcaatagt cgcttcaaac
+      841 ccactggagc tagctgtaga aattgcaaac aagactgtga tagatactga acctttaaag
+      901 tcatgtctgg cagccataga cggaggtgat gtagcttgtg acataataag ggctgcatta
+      961 ggactaaaga tcagacaaag acaaagattt ggacggcttg agctaaaaag aatatcagga
+     1021 agaggattca aaaatgatga agaaatatta atagggaacg gaacaataca gaagattgga
+     1081 atatgggacg gggaagagga gttccacgta agatgtggtg aatgcagggg aatattaaaa
+     1141 aagagtaaaa tgaaactgga aaaactactg ataaattcag ccaaaaagga ggatatgaga
+     1201 gatttaataa tcttatgtat ggtattttct caagacacta gaatgttcca aggggtgaga
+     1261 ggagaaataa attttcttaa tcgagcaggc caacttttat ctccaatgta ccaactccaa
+     1321 cgatattttt tgaatagaag caacgacctt tttgatcaat gggggtatga ggaatcaccc
+     1381 aaagcaagtg aactacatgg gataaatgaa tcaatgaatg catctgacta cacattgaaa
+     1441 gggattgtag tgacaagaaa tgtaattgac gactttagct ctactgaaac agagaaagta
+     1501 tccataacaa aaaatcttag cttaataaaa aggactggag aagtcataat gggagctaat
+     1561 gacgtgagtg aattagaatc acaagcacag ctgatgataa catatgatac acctaaaatg
+     1621 tgggaaatgg gaacaaccaa agaactggtg caaaacactt atcaatgggt gctaaaaaac
+     1681 ttggtgacac tgaaggctca gtttcttcta ggaaaagagg acatgttcca atgggatgca
+     1741 tttgaagcat ttgagagcat aattcctcaa aaaatggctg gtcagtacag tggatttgca
+     1801 agagcagtgc taaaacaaat gagagaccag gaggttatga aaactgatca gttcataaag
+     1861 ttgctgcctt tttgtttctc accaccaaaa ttaagaagca atggggagcc ttatcaattc
+     1921 ttaaaacttg tgttgaaagg aggaggggaa aatttcatcg aagtaaggaa agggtctcct
+     1981 ctattttcct ataatccaca aacagaagtc ttaactatat gcggcagaat gatgtcatta
+     2041 aaagggaaaa ttgaagatga agaaaggaat agatcaatgg ggaatgcagt attagcaggc
+     2101 tttctcgtta gtggcaagta tgacccagat cttggagatt tcaaaactat tgaagaactt
+     2161 gaaaagctga aaccagggga aaaggcaaac atcttgcttt atcaaggaaa accagttaaa
+     2221 gtagtgaaaa ggaaaaggta tagtgctttg tccaatgaca tttcacaagg aattaaaaga
+     2281 caaagaatga cagttgagtc catggggtgg gccttgagct aatataaatt tatccattaa
+     2341 ttcaatgagc acaattgagt gaaaaat
+//
+LOCUS       2                2340 bp    cRNA    linear   VRL 02-JUN-2025
+DEFINITION  Influenza B virus (B/Pennsylvania/14/2025) segment 1 polymerase PB1
+            (PB1) gene, complete cds.
+TITLE       Influenza B virus (B/Pennsylvania/14/2025) segment 1 polymerase PB1
+ACCESSION   PV725360
+VERSION     PV725360.1
+KEYWORDS    .
+SOURCE      Influenza B virus
+  ORGANISM  Influenza B virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Betainfluenzavirus; Betainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 2340)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 2340)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (02-JUN-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19854596
+            NAME             :: B/Pennsylvania/14/2025
+            TYPE             :: B
+            Segment_name     :: PB1
+            HOST_AGE         :: 7
+            HOST_SEX         :: M
+            PASSAGE          :: Original
+            LOCATION         :: United States / Pennsylvania
+            COLLECT_DATE     :: 22-Mar-2025
+            Lineage          :: Victoria
+            SPECIMEN_ID      :: M25006558 ORIGINAL
+            SENDER_LAB       :: Pennsylvania Department of Health
+            SEQLAB_SAMPLE_ID :: 3032560806
+            EPI_SEQUENCE_ID  :: EPI4302369
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..2340
+                     /organism="Influenza B virus"
+                     /mol_type="viral cRNA"
+                     /strain="B/Pennsylvania/14/2025"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11520"
+                     /segment="1"
+                     /geo_loc_name="USA: Pennsylvania"
+                     /collection_date="22-Mar-2025"
+                     /note="passage details:Original;Victoria"
+     gene            8..2266
+                     /gene="PB1"
+     CDS             8..2266
+                     /gene="PB1"
+                     /codon_start=1
+                     /product="polymerase PB1"
+                     /protein_id="XUM69778.1"
+                     /translation="MNINPYFLFIDVPVQAAISTTFPYTGVPPYSHGTGTGYTIDTVI
+                     RTHEYSNKGKQYISDVTGCTMVDPTNGPLPEDNEPSAYAQLDCVLEALDRMDEEHPGL
+                     FQAASQNAMEALMVTTVDKLTQGRQTFDWTVCRNQPAATALNTTITSFRLNDLNGADK
+                     GGLIPFCQDIIDSLDRPEMTFFSVKNIKKKLPAKNRKGFLIKRIPMKVKDKITKVEYI
+                     KRALSLNTMTKDAERGKLKRRAIATAGIQIRGFVLVVENLAKNICENLEQSGLPVGGN
+                     EKKAKLSNAVAKMLSNCPPGGISMTVTGDNTKWNECLNPRIFLAMTERITRDSPVWFR
+                     DFCSIAPVLFSNKIARLGKGFMITSKTKRLKAQIPCPDLFSIPLERYNEETRAKLKKL
+                     KPFFNEEGTASLSPGMMMGMFNMLSTVLGVAALGIKNIGNKEYLWDGLQSSDDFALFV
+                     NAKDEETCMEGINDFYRTCKLLGINMSKKKSYCNETGMFEFTSMFYRDGFVSNFAMEL
+                     PSFGVAGVNESADMAIGMTIIKNNMINNGMGPATAQTAIQLFIADYRYTYKCHRGDSK
+                     VEGKRMKIIKELWENTKGRDGLLVADGGPNIYNLRNLHIPEIVLKYNLMDPEYKGRLL
+                     HPQNPFVGHLSIEGIKEADITPAHGPVKKMDYDAVSGTHSWRTKRNRSILNTDQRNMI
+                     LEEQCYAKCCNLFEACFNSASYRKPVGQHSMLEAMAHRLRMDARLDYESGRMSKDDFE
+                     KAMAHLGEIGYI"
+ORIGIN
+
+        1 ctttaagatg aatataaatc cttattttct cttcatagat gtgcccgtac aggcagcaat
+       61 ttcaacaaca ttcccataca ctggtgttcc cccttattcc catggaacag gaacaggtta
+      121 cacaatagac accgtgatca gaacgcatga gtactcaaac aaggggaaac agtacatttc
+      181 tgatgttaca ggatgcacaa tggtggatcc aacaaatgga ccactacccg aagataatga
+      241 gccgagtgcc tatgcacaat tagattgcgt tttagaggct ttggatagaa tggatgaaga
+      301 acacccaggc ctttttcaag cagcctcaca gaatgctatg gaggccctaa tggtcacaac
+      361 tgtagacaaa ttaacccagg ggagacaaac ctttgattgg acagtatgca gaaaccaacc
+      421 tgctgcaacg gcactgaata caacaataac ctcttttagg ttgaatgatt taaatggagc
+      481 cgacaaaggt ggattaatac ctttttgcca ggatatcatt gattcactag acagacctga
+      541 aatgactttc ttctcagtaa agaatataaa gaaaaaattg cctgccaaaa acagaaaggg
+      601 tttcctcata aagaggatac caatgaaggt aaaagacaaa ataaccaaag tggaatacat
+      661 caaaagagca ttatcattaa acacaatgac aaaagacgct gaaagaggca aactgaaaag
+      721 aagagcgatt gccactgctg gaatacaaat aagagggttt gtattagtgg ttgaaaactt
+      781 ggctaaaaat atatgtgaaa atctagaaca aagtggttta ccagtaggtg gaaatgagaa
+      841 gaaagccaaa ctatcaaatg cagtggccaa aatgctcagt aactgcccac caggagggat
+      901 tagcatgaca gtaacaggag acaatacaaa atggaatgaa tgtttaaacc caaggatctt
+      961 tttggccatg accgaaagaa taaccagaga cagcccagtt tggttcaggg atttttgtag
+     1021 tatagcaccg gtcctgttct ctaataagat agcaagattg gggaaaggat ttatgataac
+     1081 aagcaaaaca aaaagactaa aggcccaaat accttgtcct gatctgttta gtataccatt
+     1141 agaaagatat aatgaagaaa caagggcaaa attgaagaag ctaaaaccat tcttcaatga
+     1201 agaaggaact gcatctctgt cacctgggat gatgatggga atgtttaata tgctatctac
+     1261 cgtgttggga gtagctgcac taggtatcaa gaacattgga aacaaagaat acctatggga
+     1321 tggactgcaa tcttctgatg attttgctct atttgttaat gcaaaggatg aagaaacatg
+     1381 tatggaagga ataaacgact tttaccgaac gtgtaaacta ttgggaataa acatgagcaa
+     1441 aaagaaaagt tactgtaatg agactggaat gtttgaattt acaagcatgt tctacagaga
+     1501 tggatttgta tctaattttg caatggaact cccttcgttt ggggttgctg gagtaaatga
+     1561 atcagcagat atggcaatag gaatgacaat aataaagaac aacatgatca acaatggaat
+     1621 gggtccagca acagcacaaa cagccataca gctattcata gctgattata gatacaccta
+     1681 caaatgccac aggggagatt ccaaagtaga aggaaagaga atgaaaatca taaaggagtt
+     1741 gtgggaaaac actaaaggaa gagatggtct attagtagca gatggtgggc ccaacattta
+     1801 caatttgaga aacttgcata tcccagaaat agtattgaag tataatctaa tggaccctga
+     1861 atacaaaggg cgattacttc atcctcaaaa tccctttgtg ggacatttgt ctattgaggg
+     1921 catcaaagag gcagacataa ctccagcaca tggtccagta aagaagatgg actacgatgc
+     1981 agtgtctgga actcatagtt ggagaaccaa aagaaacaga tctatactaa acactgatca
+     2041 gaggaacatg attcttgagg aacaatgcta cgctaaatgt tgcaacctat ttgaggcctg
+     2101 ttttaacagt gcatcataca ggaagccagt gggtcaacat agcatgcttg aggctatggc
+     2161 ccacagatta agaatggatg cacgattaga ttatgaatca gggagaatgt caaaagatga
+     2221 ttttgagaaa gcaatggctc accttggtga gattgggtac atataagctt cgaagatgtt
+     2281 tatggggtta ttggtcatca ttgaatacat gcgatacaca aatgattaaa atgaaaaaag
+//
+LOCUS       3                2275 bp    cRNA    linear   VRL 02-JUN-2025
+DEFINITION  Influenza B virus (B/Pennsylvania/14/2025) segment 3 polymerase PA
+            (PA) gene, complete cds.
+TITLE       Influenza B virus (B/Pennsylvania/14/2025) segment 3 polymerase PA
+ACCESSION   PV725361
+VERSION     PV725361.1
+KEYWORDS    .
+SOURCE      Influenza B virus
+  ORGANISM  Influenza B virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Betainfluenzavirus; Betainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 2275)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 2275)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (02-JUN-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19854596
+            NAME             :: B/Pennsylvania/14/2025
+            TYPE             :: B
+            Segment_name     :: PA
+            HOST_AGE         :: 7
+            HOST_SEX         :: M
+            PASSAGE          :: Original
+            LOCATION         :: United States / Pennsylvania
+            COLLECT_DATE     :: 22-Mar-2025
+            Lineage          :: Victoria
+            SPECIMEN_ID      :: M25006558 ORIGINAL
+            SENDER_LAB       :: Pennsylvania Department of Health
+            SEQLAB_SAMPLE_ID :: 3032560806
+            EPI_SEQUENCE_ID  :: EPI4302367
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..2275
+                     /organism="Influenza B virus"
+                     /mol_type="viral cRNA"
+                     /strain="B/Pennsylvania/14/2025"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11520"
+                     /segment="3"
+                     /geo_loc_name="USA: Pennsylvania"
+                     /collection_date="22-Mar-2025"
+                     /note="passage details:Original;Victoria"
+     gene            16..2196
+                     /gene="PA"
+     CDS             16..2196
+                     /gene="PA"
+                     /codon_start=1
+                     /product="polymerase PA"
+                     /protein_id="XUM69779.1"
+                     /translation="MDTFITRNFQTTIIQKAKNTMAEFSEDPELQPAMLFNICVHLEV
+                     CYVISDMNFLDEEGKAYTALEGQGKEQNLRPQYEVIEGMPRTIAWMVQRSLAQEHGIE
+                     TPKYLADLFDYKTKRFIEVGITKGLADDYFWKKKEKLGNSMELMIFSYNQDYSLSNES
+                     SLDEEGKGRVLSRLTELQAELSLKNLWQVLIGEEDVEKGIDFKLGQTISRLRDISVPA
+                     GFSNFEGMRSYIDNIDPKGAIERNLARMSPLVSVTPKKLTWEDLRPIGPHIYDHELPE
+                     VPYNAFLLMSDELGLANMTEGKSKKPKTLAKECLERYSTLRDQTDPILIMKSEKANEN
+                     FLWKLWRDCVNTISNEEASNELQKTNYAKWATGDGLTYQKIMKEVAIDDETMCQEEPK
+                     IPNKCRVAAWVQTEMNLLSTLTSKRALDLPEIGPDIAPVEHVGSERRKYFVNEINYCK
+                     ASTVMMKFVLFHTSLLNESNASMGKYKVIPITNRVVNEKGESFDMLYGLAVKGQSHLR
+                     GDTDVVTVVTFEFSSTDPRVDTGKWPKYTVFRIGSLFVGGREKSVYLYCRVNGTNKIQ
+                     MKWGMEARRCLLQSMQQMEAIVEQESSIQGYDMTKACFKGDRVNSPKTFSIGTQEGKL
+                     VKGSFGKALRVIFTKCLMHYVFGNAQLEGFSAESRRLLLLIQALKDRKGPWVFDLEGM
+                     YSGIEECISNNPWVIQSVYWFNEWLGIEKEGSKVLESVDEVMDE"
+ORIGIN
+
+        1 gtttgattta tcataatgga tacttttatt acaagaaact tccagactac aataatacaa
+       61 aaggccaaaa acacaatggc agaatttagt gaagatcctg aattgcaacc agcaatgcta
+      121 ttcaacatct gtgtccatct agaggtttgc tatgtaataa gtgacatgaa ttttcttgac
+      181 gaagaaggaa aagcatatac agcattagaa ggacaaggga aagaacaaaa cttgagacca
+      241 caatatgaag taattgaggg aatgccaaga accatagcat ggatggtcca gagatcctta
+      301 gctcaagagc atggaataga gactcccaag tatctggctg atttgtttga ttacaaaacc
+      361 aaaagattta tagaagttgg aataacaaag ggattggctg atgattactt ttggaaaaag
+      421 aaagaaaaat tgggaaacag catggaactg atgatattca gctacaatca agactactcg
+      481 ttaagtaatg aatcctcatt ggatgaggaa gggaaaggga gagtgctaag cagactcaca
+      541 gaacttcagg ctgaattaag tctaaaaaat ttatggcaag ttctcatagg agaagaagat
+      601 gttgaaaagg gaattgattt taaacttgga cagacaatat ctagactaag ggatatatct
+      661 gttccagccg gtttctccaa ttttgaagga atgaggagct acatagacaa tatagaccca
+      721 aaaggagcaa tagagagaaa tctagcaagg atgtctccct tagtatcagt cacacctaaa
+      781 aagttgacat gggaggacct aagaccaata gggcctcaca tttacgatca tgagctacca
+      841 gaagttccat ataatgcctt tcttctaatg tctgatgaac taggattggc caatatgact
+      901 gaaggaaagt ctaaaaaacc gaagacatta gccaaagaat gtctagaaag atactcaaca
+      961 ctacgggatc aaactgaccc aatattaata atgaaaagcg agaaagctaa cgaaaatttc
+     1021 ttatggaagc tttggagaga ctgtgtaaat acaataagta atgaggaagc aagtaacgaa
+     1081 ttacagaaaa ccaattatgc caaatgggcc acaggggatg gattaacata ccagaaaata
+     1141 atgaaagaag tagcaataga tgacgagaca atgtgccaag aagagcctaa aatccctaac
+     1201 aaatgtagag tggctgcttg ggttcaaaca gagatgaatc tattgagcac tctgacaagt
+     1261 aaaagagctc tggacctacc agaaataggg ccagacatag cacctgtaga gcatgtagga
+     1321 agtgaaagaa ggaaatactt tgttaacgaa atcaactact gtaaggcctc tacagttatg
+     1381 atgaagtttg tgctttttca tacttcattg ttgaatgaaa gcaatgccag catgggaaaa
+     1441 tacaaagtaa taccaataac caacagagta gtaaatgaaa aaggagaaag tttcgacatg
+     1501 ctttacggtt tggcggttaa aggacaatct catctgaggg gagatactga tgttgtaaca
+     1561 gttgtaactt ttgaatttag tagtacagat cccagggtgg acacaggaaa gtggccaaaa
+     1621 tatactgtgt ttaggattgg ctccctattt gtgggtggga gggaaaaatc tgtgtacttg
+     1681 tattgtagag tgaatggcac aaataagatc caaatgaaat ggggaatgga agctagaaga
+     1741 tgtttgcttc aatcaatgca acaaatggag gcaattgttg aacaggaatc atcaatacaa
+     1801 ggatatgaca tgaccaaagc ctgtttcaag ggagacagag taaatagccc caaaactttc
+     1861 agtattggaa ctcaagaagg aaaactagta aaaggatcct ttggaaaagc actaagagta
+     1921 atatttacta aatgcttgat gcactatgta tttgggaatg cccaattgga ggggtttagt
+     1981 gctgagtcta ggagacttct attgttgatt caagcattaa aggacagaaa gggtccttgg
+     2041 gtgttcgact tagagggaat gtattctgga atagaagaat gtattagcaa caacccttgg
+     2101 gtgatacaga gtgtatactg gttcaatgaa tggttgggca ttgaaaagga ggggagcaaa
+     2161 gtgttggaat cagtggatga agtaatggat gaataaaagg aaatagtact caatttggta
+     2221 ctattttgtt cattatgtat ctaaacatcc aataaaagaa acaagaatca aaaat
+//
+LOCUS       4                1847 bp    cRNA    linear   VRL 02-JUN-2025
+DEFINITION  Influenza B virus (B/Pennsylvania/14/2025) segment 4 hemagglutinin
+            (HA) gene, complete cds.
+TITLE       Influenza B virus (B/Pennsylvania/14/2025) segment 4 hemagglutinin
+ACCESSION   PV725362
+VERSION     PV725362.1
+KEYWORDS    .
+SOURCE      Influenza B virus
+  ORGANISM  Influenza B virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Betainfluenzavirus; Betainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 1847)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 1847)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (02-JUN-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19854596
+            NAME             :: B/Pennsylvania/14/2025
+            TYPE             :: B
+            Segment_name     :: HA
+            HOST_AGE         :: 7
+            HOST_SEX         :: M
+            PASSAGE          :: Original
+            LOCATION         :: United States / Pennsylvania
+            COLLECT_DATE     :: 22-Mar-2025
+            Lineage          :: Victoria
+            SPECIMEN_ID      :: M25006558 ORIGINAL
+            SENDER_LAB       :: Pennsylvania Department of Health
+            SEQLAB_SAMPLE_ID :: 3032560806
+            EPI_SEQUENCE_ID  :: EPI4302371
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..1847
+                     /organism="Influenza B virus"
+                     /mol_type="viral cRNA"
+                     /strain="B/Pennsylvania/14/2025"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11520"
+                     /segment="4"
+                     /geo_loc_name="USA: Pennsylvania"
+                     /collection_date="22-Mar-2025"
+                     /note="passage details:Original;Victoria"
+     CDS             20..64
+                     /gene="HA_sp"
+                     /locus_tag="locus_00004a"
+                     /product="Hemagglutinin sig_peptide"
+     CDS             65..1096
+                     /gene="HA1"
+                     /locus_tag="locus_00004b"
+                     /product="Hemagglutinin HA1"
+     CDS             1097..1768
+                     /gene="HA2"
+                     /locus_tag="locus_00004c"
+                     /product="Hemagglutinin HA2"
+                     /translation="MKAIIVLLMVVTSNADRICTGITSSNSPHVVKTATQGEVNVTGV
+                     IPLTTTPTKSHFANLKGTETRGKLCPKCLNCTDLDVALGRPKCTGKIPSARVSILHEV
+                     RPVTSGCFPIMHDRTKIRQLPNLLRGYEHVRLSTHNVINTKDAPGGPYEIGTSGSCLN
+                     ITNGKGFFETMAWAVPKNKTATNPLTIEVPYICTEEEDQITVWGFHSDNETQMARLYG
+                     DSKPQKFTSSANGVTTHYVSQIGGFPNQTEDGGLPQSGRIVVDYMVQKSGKTGTITYQ
+                     RGILLPQKVWCASGKSKVIKGSLPLIGEADCLHEKYGGLNKSKPYYTGEHAKAIGNCP
+                     IWVKTPLKLANGTKYRPPAKLLKERGFFGAIAGFLEGGWEGMIAGWHGYTSHGAHGVA
+                     VAADLKSTQEAINKITKNLNSLSELEVKNLQRLSGAMDELHNEILELDEKVDDLRADT
+                     ISSQIELAVLLSNEGIINSEDEHLLALERKLKKMLGPSAVEIGNGCFETKHKCNQTCL
+                     DRIAAGTFDAGEFSLPTFDSLNITAASLNDDGLDNHTILLYYSTAASSLAVTLMIAIF
+                     VVYMVSRDNVSCSICL"
+ORIGIN
+
+        1 attttctaat atccacaaaa tgaaggcaat aattgtacta ctcatggtag taacatccaa
+       61 tgcagatcga atctgcactg ggataacatc gtcaaactca ccacatgtcg tcaaaactgc
+      121 tactcaaggg gaggtcaatg tgaccggtgt aataccactg acaacaacac ccaccaaatc
+      181 tcattttgca aatctcaaag gaacagaaac cagggggaaa ctatgcccaa aatgcctaaa
+      241 ctgcacagat ctggatgtag ccttgggcag accaaaatgc acagggaaaa taccctctgc
+      301 aagggtttca atactccatg aagtcagacc tgttacatct gggtgctttc ctataatgca
+      361 tgatagaaca aaaattagac agctgcctaa ccttctccga ggatacgaac atgtcaggtt
+      421 atcaactcac aacgttatta atacaaaaga tgcaccagga ggaccctacg aaattggaac
+      481 ctcagggtct tgcctcaaca ttaccaatgg aaaaggattc tttgaaacaa tggcttgggc
+      541 cgtcccaaaa aacaaaacag caacaaatcc attaacaata gaagtaccat acatttgtac
+      601 agaagaagaa gaccaaatta ccgtttgggg gttccactct gacaacgaga cccaaatggc
+      661 aaggctctat ggggattcaa agccccagaa gttcacctca tctgccaacg gagtgaccac
+      721 acactacgtc tcacagattg gtggcttccc aaatcaaaca gaagacggag gactaccaca
+      781 aagtggcaga attgttgttg attacatggt gcaaaaatct ggaaaaacag gaacaattac
+      841 ctatcaaaga ggtattttgt tgcctcaaaa ggtgtggtgc gcaagtggca agagcaaggt
+      901 aataaaagga tccttgccct taattggaga agcagattgc ctccatgaaa aatacggtgg
+      961 attaaacaaa agcaagcctt actacacagg ggaacatgca aaggccatag gaaattgccc
+     1021 aatatgggtg aaaacaccct tgaagctggc caatggaacc aaatatagac ctcctgcaaa
+     1081 actattaaag gaaagaggtt tcttcggagc cattgctggt ttcttagagg gaggatggga
+     1141 aggaatgatt gcaggttggc acgggtacac atcccatggg gcacatggag tagcggtggc
+     1201 agccgacctt aagagcactc aagaggccat aaacaagata acaaaaaatc tcaactcttt
+     1261 gagtgagctg gaagtaaaga atcttcaaag actaagcggt gccatggatg aactccacaa
+     1321 cgaaatacta gaactagatg agaaagtgga tgatctcaga gctgatacaa taagctcaca
+     1381 gatagaactc gcagtcctgc tttccaatga aggaataata aacagtgaag atgaacatct
+     1441 cttggcgctt gaaagaaagc tgaagaaaat gctgggcccc tctgctgtag agataggaaa
+     1501 tggatgcttt gaaaccaaac acaagtgcaa ccagacctgt ctcgacagaa tagctgctgg
+     1561 tacctttgat gcaggagaat tctctctccc cacctttgat tcattgaata ttactgctgc
+     1621 atctttaaat gacgatggat tggacaatca tactatactg ctttactact caactgctgc
+     1681 ctccagtttg gctgtaacac tgatgatagc tatctttgtt gtttatatgg tctccagaga
+     1741 caatgtttct tgctccattt gtctataagg aaagttaagc cctgtatttt cctttattgt
+     1801 agtgcttgtt tgcttgttat cattacaaag aaacgttatt gaaaaat
+//
+LOCUS       5                1815 bp    cRNA    linear   VRL 02-JUN-2025
+DEFINITION  Influenza B virus (B/Pennsylvania/14/2025) segment 5 nucleoprotein
+            (NP) gene, complete cds.
+TITLE       Influenza B virus (B/Pennsylvania/14/2025) segment 5 nucleoprotein
+ACCESSION   PV725363
+VERSION     PV725363.1
+KEYWORDS    .
+SOURCE      Influenza B virus
+  ORGANISM  Influenza B virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Betainfluenzavirus; Betainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 1815)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 1815)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (02-JUN-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19854596
+            NAME             :: B/Pennsylvania/14/2025
+            TYPE             :: B
+            Segment_name     :: NP
+            HOST_AGE         :: 7
+            HOST_SEX         :: M
+            PASSAGE          :: Original
+            LOCATION         :: United States / Pennsylvania
+            COLLECT_DATE     :: 22-Mar-2025
+            Lineage          :: Victoria
+            SPECIMEN_ID      :: M25006558 ORIGINAL
+            SENDER_LAB       :: Pennsylvania Department of Health
+            SEQLAB_SAMPLE_ID :: 3032560806
+            EPI_SEQUENCE_ID  :: EPI4302364
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..1815
+                     /organism="Influenza B virus"
+                     /mol_type="viral cRNA"
+                     /strain="B/Pennsylvania/14/2025"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11520"
+                     /segment="5"
+                     /geo_loc_name="USA: Pennsylvania"
+                     /collection_date="22-Mar-2025"
+                     /note="passage details:Original;Victoria"
+     gene            47..1729
+                     /gene="NP"
+     CDS             47..1729
+                     /gene="NP"
+                     /codon_start=1
+                     /product="nucleoprotein"
+                     /protein_id="XUM69781.1"
+                     /translation="MSNMDIDGINTGTIDKTPEEITSGTSGTTRPIIRPATLAPPSNK
+                     RTRNPSPERATTSSEDDVGRKAQKKQTPTEIKKSVYNMVVKLGEFYNQMMVKAGLNDD
+                     MERNLIQNAHAVERILLAATDDKKTEFQKKKNARDVKEGKEEIDHNKTGGTFYKMVRD
+                     DKTIYFSPIRITFLKEEVKTMYKTTMGSDGFSGLNHIMIGHSQMNDVCFQRSKALKRV
+                     GLDPSLISTFAGSTVPRRSGATGVAIKGGGTLVAEAIRFIGRAMADRGLLRDIKAKTA
+                     YEKILLNLKNKCSAPQQKALVDQVIGSRNPGIADIEDLTLLARSMVVVRPSVASKVVL
+                     PISIYAKIPQLGFNVEEYSMVGYEAMALYNMATPVSILRMGDDAKDKSQLFFMSCFGA
+                     AYEDLRVLSALTGTEFKPRSALKCKGFHVPAKEQVEGMGAALMSIKLQFWAPMTRSGG
+                     NEAGGDGGSGQISCSPVFAVERPIALSKQAVRRMLSMNIEGRDADVKGNLLKMMNDSM
+                     AKKTSGNAFIGKKMFQISDKNKTNPIEIPIKQTIPNFFFGRDTAEDYDDLDY"
+ORIGIN
+
+        1 attttcttgt aaactccaag taccagtaaa agaactgaaa atcaaaatgt ccaacatgga
+       61 tatcgacggt ataaacactg ggacaattga caaaacaccg gaagaaataa cttctggaac
+      121 cagtgggaca accagaccaa tcattagacc agcaaccctt gccccaccaa gcaacaaacg
+      181 aacccgtaac ccatctccgg aaagagcaac cacaagcagt gaagatgatg tcggaaggaa
+      241 agcccaaaag aagcagaccc cgacagagat aaagaagagc gtctacaaca tggtggtgaa
+      301 actgggcgaa ttctacaacc agatgatggt taaagctgga ctcaatgatg acatggagag
+      361 aaatctaatc caaaatgcac atgccgtgga gagaatttta ttggctgcca ctgatgacaa
+      421 gaaaaccgag ttccagaaga aaaagaatgc cagagatgtc aaagaaggga aggaagaaat
+      481 agatcacaac aaaacaggag gcacctttta caagatggta agagatgata aaaccatcta
+      541 tttcagccct ataagaatta cctttttaaa agaagaggtg aaaacaatgt acaaaaccac
+      601 catggggagt gatggcttca gtggattaaa tcacataatg attgggcatt cgcagatgaa
+      661 tgatgtctgt ttccaaagat caaaggcact aaaaagagtt ggacttgatc cttcattaat
+      721 cagtaccttt gcgggaagca cagtccccag aagatcaggc gcgactggtg ttgcaatcaa
+      781 gggaggtgga accttagtgg ctgaagccat tcgatttata ggaagagcaa tggcagacag
+      841 agggctattg agagacatta aagccaagac tgcctatgaa aagattcttc tgaatctaaa
+      901 gaacaaatgc tctgcgcccc aacaaaaggc tctagttgat caagtgatcg gaagcagaaa
+      961 tccggggatt gcagacattg aagatctaac cctgcttgct cgtagtatgg tcgttgttag
+     1021 gccctctgtg gcaagcaaag tggtgcttcc cataagcatt tacgccaaaa tacctcaact
+     1081 agggttcaat gttgaagagt actctatggt tgggtacgaa gccatggctc tttacaatat
+     1141 ggcaacacct gtttccatat taagaatggg agatgatgca aaggataaat cgcaattatt
+     1201 cttcatgtct tgcttcggag ctgcttatga agacctgaga gttttgtctg cattaacagg
+     1261 cacagaattc aagcctagat cagcattaaa atgcaagggt ttccatgttc cagcaaagga
+     1321 acaagtagaa ggaatgggag cagctctgat gtccatcaag ctccagtttt gggctccaat
+     1381 gaccagatct ggggggaacg aagcaggtgg agacggaggg tctggccaaa taagttgcag
+     1441 cccagtgttt gcagtggaga gacctattgc tctaagcaag caagctgtaa gaagaatgct
+     1501 gtcaatgaat attgaggggc gtgatgcaga tgtcaaagga aatctactca agatgatgaa
+     1561 tgactcaatg gctaagaaaa ccagtggaaa tgctttcatt gggaagaaaa tgttccaaat
+     1621 atcagacaaa aacaaaacca atcccattga aattccaatt aagcaaacca tccccaattt
+     1681 cttctttggg agggacacag cagaggatta tgatgacctc gattattaaa tcaacaaaat
+     1741 agacactatg actgtgattg tttcaatacg tttggaatat gggtgtttat tctcattaaa
+     1801 ataaatataa aaaat
+//
+LOCUS       6                1529 bp    cRNA    linear   VRL 02-JUN-2025
+DEFINITION  Influenza B virus (B/Pennsylvania/14/2025) segment 6 NB protein
+            (NB) and neuraminidase (NA) genes, complete cds.
+TITLE       Influenza B virus (B/Pennsylvania/14/2025) segment 6 NB protein
+ACCESSION   PV725364
+VERSION     PV725364.1
+KEYWORDS    .
+SOURCE      Influenza B virus
+  ORGANISM  Influenza B virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Betainfluenzavirus; Betainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 1529)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 1529)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (02-JUN-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19854596
+            NAME             :: B/Pennsylvania/14/2025
+            TYPE             :: B
+            Segment_name     :: NA
+            HOST_AGE         :: 7
+            HOST_SEX         :: M
+            PASSAGE          :: Original
+            LOCATION         :: United States / Pennsylvania
+            COLLECT_DATE     :: 22-Mar-2025
+            Lineage          :: Victoria
+            SPECIMEN_ID      :: M25006558 ORIGINAL
+            SENDER_LAB       :: Pennsylvania Department of Health
+            SEQLAB_SAMPLE_ID :: 3032560806
+            EPI_SEQUENCE_ID  :: EPI4302370
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..1529
+                     /organism="Influenza B virus"
+                     /mol_type="viral cRNA"
+                     /strain="B/Pennsylvania/14/2025"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11520"
+                     /segment="6"
+                     /geo_loc_name="USA: Pennsylvania"
+                     /collection_date="22-Mar-2025"
+                     /note="passage details:Original;Victoria"
+     gene            34..336
+                     /gene="NB"
+     CDS             34..336
+                     /gene="NB"
+                     /codon_start=1
+                     /product="NB protein"
+                     /protein_id="XUM69782.1"
+                     /translation="MNNATLNYTNVNPISHIRGSIIITICVSFIIILTIFGYIAKILT
+                     NRNNCTNNAIGLCKRIKCSGCEPFCNKRGDTSSPRTGVDIPAFILPGLNLSESTPN"
+     gene            41..1441
+                     /gene="NA"
+     CDS             41..1441
+                     /gene="NA"
+                     /codon_start=1
+                     /product="neuraminidase"
+                     /protein_id="XUM69783.1"
+                     /translation="MLPSTIQTLTLFLTSGGVLLSLYVSASLSYLLYSDILLKFSQTE
+                     ITAPTMPSDCANASNVQAVNRSATKGATLLLPEPEWTYPRLSCPGSTFQKALLISPHR
+                     FGETKGNSAPLIIREPFVACGPNECKHFALTHYAAQPGGYYNGTRGDRNKLRHLISVK
+                     LGKIPTVENSIFHMAAWSGSACHDGREWTYIGVDGPDNNALLKVKYGEAYTDTYHSYA
+                     NNILRTQESACNCIGGNCYLMITDGSASGVSECRFLKIREGRIIKEIFPTGRVKHTEE
+                     CTCGFASNKTIECACRDNRYTAKRPFVKLNVETDTAEIRLMCTDTYLDTPRPNDGSIT
+                     GPCESDGDEGSGGIKGGFVHQRMKSKIGRWYSRTMSKTERMGMELYVKYGGDPWADSD
+                     ALIFSGVMISMKEPGWYSFGFEIKDKKCDVPCIGIEMVHDGGKETWHSAATAIYCLMG
+                     SGQLLWDTVTGVDMAL"
+ORIGIN
+
+        1 atcttctcaa aactgaagca aataggccaa aaaatgaaca atgctaccct caactataca
+       61 aacgttaacc ctatttctca catcaggggg agtattatta tcactatatg tgtcagcttc
+      121 attatcatac ttactatatt cggatatatt gctaaaattc tcacaaacag aaataactgc
+      181 accaacaatg ccatcggatt gtgcaaacgc atcaaatgtt caggctgtga accgttctgc
+      241 aacaaaaggg gcgacacttc ttctcccaga accggagtgg acatacccgc gtttatcttg
+      301 cccgggctca acctttcaga aagcactcct aattagccct catagattcg gagaaacaaa
+      361 aggaaactca gctcccttga taataaggga accttttgtt gcttgtggac caaatgaatg
+      421 caaacacttt gctttaactc attatgcagc ccaaccaggg ggatactata atggaacaag
+      481 aggagacaga aacaagctga ggcatctaat ttcagtcaaa ttgggcaaaa tcccaacagt
+      541 agagaactcc attttccata tggcagcatg gagcgggtcc gcgtgccatg atggtaggga
+      601 atggacatat atcggagttg atggccctga caataatgca ttgctcaaag taaaatatgg
+      661 agaagcatat actgacacat accattccta tgcaaacaac atcctaagaa cacaagaaag
+      721 tgcctgcaat tgcatcgggg gaaattgtta tctaatgata actgatggct cagcttcagg
+      781 tgttagtgaa tgcagatttc ttaagattcg agagggccga ataataaaag aaatatttcc
+      841 aacaggaaga gtaaaacaca ctgaggaatg cacatgcgga tttgccagta ataaaaccat
+      901 agaatgtgcc tgtagagaca acaggtacac agcaaaaaga ccttttgtca aattaaacgt
+      961 ggagactgat acagcagaaa taagattgat gtgtacagat acttatttgg acacccccag
+     1021 accaaatgat ggaagcataa caggcccttg tgaatctgat ggagacgagg ggagtggagg
+     1081 catcaaagga ggatttgttc atcaaagaat gaaatccaag attggaaggt ggtactctcg
+     1141 aacgatgtct aaaactgaaa ggatggggat ggaactgtat gtcaagtatg gtggagaccc
+     1201 atgggctgac agcgatgccc taatttttag tggagtaatg atttcaatga aagaacctgg
+     1261 ttggtattcc tttggcttcg aaataaaaga taagaaatgc gatgtcccct gtattgggat
+     1321 agagatggta catgatggtg gaaaagagac ttggcactca gcagcaacag ccatttactg
+     1381 tttaatgggc tcaggacagc tgctgtggga cactgtcaca ggtgttgata tggctctgta
+     1441 atgggggagt ggttaagtct gttctaaacc ctttgttcct attttatttg aacaattgtc
+     1501 cttactaaac ttaattgttt ctgaaaaat
+//
+LOCUS       7                1154 bp    cRNA    linear   VRL 02-JUN-2025
+DEFINITION  Influenza B virus (B/Pennsylvania/14/2025) segment 7 matrix protein
+            1 (M1) and BM2 protein (BM2) genes, complete cds.
+TITLE       Influenza B virus (B/Pennsylvania/14/2025) segment 7 matrix protein
+ACCESSION   PV725365
+VERSION     PV725365.1
+KEYWORDS    .
+SOURCE      Influenza B virus
+  ORGANISM  Influenza B virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Betainfluenzavirus; Betainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 1154)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 1154)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (02-JUN-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19854596
+            NAME             :: B/Pennsylvania/14/2025
+            TYPE             :: B
+            Segment_name     :: M
+            HOST_AGE         :: 7
+            HOST_SEX         :: M
+            PASSAGE          :: Original
+            LOCATION         :: United States / Pennsylvania
+            COLLECT_DATE     :: 22-Mar-2025
+            Lineage          :: Victoria
+            SPECIMEN_ID      :: M25006558 ORIGINAL
+            SENDER_LAB       :: Pennsylvania Department of Health
+            SEQLAB_SAMPLE_ID :: 3032560806
+            EPI_SEQUENCE_ID  :: EPI4302366
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..1154
+                     /organism="Influenza B virus"
+                     /mol_type="viral cRNA"
+                     /strain="B/Pennsylvania/14/2025"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11520"
+                     /segment="7"
+                     /geo_loc_name="USA: Pennsylvania"
+                     /collection_date="22-Mar-2025"
+                     /note="passage details:Original;Victoria"
+     gene            8..754
+                     /gene="M1"
+     CDS             8..754
+                     /gene="M1"
+                     /codon_start=1
+                     /product="matrix protein 1"
+                     /protein_id="XUM69784.1"
+                     /translation="MSLFGDTIAYLLSLIEDGEGKAELAEKLHCWFGGKEFDLDSALE
+                     WIKNKRCLTDIQKALIGASICFLKPKDQERKRRFITEPLSGMGTTATKKKGLILAERK
+                     MRRCVSFHEAFEIAEGHESSALLYCLMVMYLNPGNYSMQVKLGTLCALCEKQASHSHR
+                     AHSRAARSSVPGVRREMQMVSAMNTAKTMNGMGKGEDVQKLAEELQSNIGVLRSLGAS
+                     QKNGEGIAKDVMEVLKQSSMGNSALVKKYL"
+     gene            754..1083
+                     /gene="BM2"
+     CDS             754..1083
+                     /gene="BM2"
+                     /codon_start=1
+                     /product="BM2 protein"
+                     /protein_id="XUM69785.1"
+                     /translation="MLEPFQILTICSFILSALHFMAWTIGHLNQIKRGINMKIRIKGP
+                     NKETINREVSILRHSYQKEIQAKETMKEVLSDNMEVLNDHIIIEGLSAEEIIKMGETV
+                     LEIEELH"
+ORIGIN
+
+        1 tcttaaaatg tcgctgtttg gagacacaat tgcctacttg ctttcattga tagaagatgg
+       61 agaaggcaaa gcagaactag cagaaaagtt acactgttgg tttggtggga aagaatttga
+      121 cctagactca gccttggaat ggataaaaaa caaaagatgc ttaactgata tacaaaaagc
+      181 actaattggt gcctctatat gctttttaaa acccaaagac caggaaagaa aaagaagatt
+      241 catcacagag cccttatcag gaatgggaac aacagcaaca aaaaagaaag gcctgattct
+      301 ggctgagaga aaaatgagaa gatgtgtgag ctttcatgaa gcatttgaaa tagcagaagg
+      361 ccatgaaagc tcagcgctac tgtactgtct catggtcatg tacctgaatc ctggaaatta
+      421 ttcgatgcaa gtaaaactag gaacgctctg tgctttatgc gagaaacaag catcacattc
+      481 acacagagct catagcagag cagctagatc ttcagtgccc ggagtaaggc gagaaatgca
+      541 aatggtttca gctatgaaca cagcaaaaac gatgaatgga atgggaaaag gagaagacgt
+      601 ccaaaagctg gcagaagagt tgcaaagcaa cattggagtg ctgagatctc ttggggcaag
+      661 tcaaaagaat ggagaaggga ttgcaaagga tgtaatggaa gtgctaaagc agagctccat
+      721 gggaaattca gctcttgtga agaaatatct ataatgctcg aaccatttca gattcttaca
+      781 atttgttctt ttatcttatc agctctccat ttcatggctt ggacaatagg gcatttgaat
+      841 caaataaaaa gaggaataaa catgaaaata cgaataaaag gtccaaacaa agagacaata
+      901 aacagagagg tatcaatttt gaggcacagt tatcaaaaag aaatccaggc caaagaaaca
+      961 atgaaggaag tgctctctga caacatggag gtattgaatg accacataat aattgagggg
+     1021 ctttctgccg aagagataat aaaaatgggt gaaacagttt tggagataga agaattgcac
+     1081 taaattcaat tttgctgtat ttcttactat gcatttaagc aaattgtaat caatgtcagc
+     1141 aaataaactg gaaa
+//
+LOCUS       8                1066 bp    cRNA    linear   VRL 02-JUN-2025
+DEFINITION  Influenza B virus (B/Pennsylvania/14/2025) segment 8 nuclear export
+            protein (NEP) and nonstructural protein 1 (NS1) genes, complete
+            cds.
+TITLE       Influenza B virus (B/Pennsylvania/14/2025) segment 8 nuclear export
+ACCESSION   PV725366
+VERSION     PV725366.1
+KEYWORDS    .
+SOURCE      Influenza B virus
+  ORGANISM  Influenza B virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Betainfluenzavirus; Betainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 1066)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 1066)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (02-JUN-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19854596
+            NAME             :: B/Pennsylvania/14/2025
+            TYPE             :: B
+            Segment_name     :: NS
+            HOST_AGE         :: 7
+            HOST_SEX         :: M
+            PASSAGE          :: Original
+            LOCATION         :: United States / Pennsylvania
+            COLLECT_DATE     :: 22-Mar-2025
+            Lineage          :: Victoria
+            SPECIMEN_ID      :: M25006558 ORIGINAL
+            SENDER_LAB       :: Pennsylvania Department of Health
+            SEQLAB_SAMPLE_ID :: 3032560806
+            EPI_SEQUENCE_ID  :: EPI4302365
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..1066
+                     /organism="Influenza B virus"
+                     /mol_type="viral cRNA"
+                     /strain="B/Pennsylvania/14/2025"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11520"
+                     /segment="8"
+                     /geo_loc_name="USA: Pennsylvania"
+                     /collection_date="22-Mar-2025"
+                     /note="passage details:Original;Victoria"
+     gene            28..1054
+                     /gene="NEP"
+                     /gene_synonym="NS2"
+     CDS             join(28..63,719..1054)
+                     /gene="NEP"
+                     /gene_synonym="NS2"
+                     /note="nonstructural protein 2"
+                     /codon_start=1
+                     /product="nuclear export protein"
+                     /protein_id="XUM69787.1"
+                     /translation="MANNNMTTTQIEWRMKKMAIGSSTHSSSVSMKDIQSQFEQLKLR
+                     WESYPNLVKSTDYHQKRETIRLVTEELYLLSKRIDDNILFHKTVIANSPIIADMVVSL
+                     SLLETLYEMKDVIEVYSRQCL"
+     gene            28..876
+                     /gene="NS1"
+     CDS             28..876
+                     /gene="NS1"
+                     /codon_start=1
+                     /product="nonstructural protein 1"
+                     /protein_id="XUM69786.1"
+                     /translation="MANNNMTTTQIEVGPGATNATINFEAGILECYERLSWQRALDYP
+                     GQDRLNRLKRKLESRIKTHNKSEPESKRMSLEERKAIGVKMMKVLLFMNPSAGIEGFE
+                     PHCMNSSSNSNCTKYNWTDYPSTPERCFDGIEEEPEDVDGPTEIVLRDMNNKDARQKI
+                     KEEVNTQKEGKFRLTIKRDMRNVLSLRVLVNGTFLKHPNGYKSLSTLHRLNAYDQSGR
+                     LVAKLVATDDLTVEDEEDGHRILNSLFERLNEGHSKPIRAAETAVGVLSQFGQEHRLS
+                     PEEGDN"
+ORIGIN
+
+        1 tgtttagtca ctggcaaaca gagaaaaatg gcgaacaaca acatgaccac aacacaaatt
+       61 gaggtgggtc cgggagcaac caatgccacc ataaactttg aagcaggaat tctggagtgc
+      121 tatgaaaggc tttcatggca aagagccctt gactaccccg gtcaagaccg cctaaacaga
+      181 ctaaaaagaa aattagagtc aagaataaag actcacaaca aaagtgagcc tgaaagtaaa
+      241 aggatgtccc ttgaagagag aaaagcaatt ggagtaaaaa tgatgaaagt actcctattt
+      301 atgaatccgt ctgctggaat tgaagggttt gagccacact gtatgaacag ttcctcaaat
+      361 agcaactgta cgaaatacaa ttggaccgat tacccctcaa caccagagag gtgctttgat
+      421 ggcatagagg aagaaccaga ggatgttgat ggcccaactg aaatagtatt aagggacatg
+      481 aacaacaaag atgcaaggca aaagataaag gaggaagtaa acactcagaa agaagggaag
+      541 ttccgtttga caataaaaag ggatatgcgt aatgtattgt ccttgagagt gttggtaaat
+      601 ggaactttcc tcaaacaccc caatggatac aagtccttat caactctgca tagattaaat
+      661 gcatatgacc agagtggaag acttgttgct aaacttgttg ccactgatga tcttacagtg
+      721 gaggatgaag aagatggcca tcggatcctc aactcactct tcgagcgtct caatgaagga
+      781 cattcaaagc caattcgagc agctgaaact gcggtgggag tcttatccca atttggtcaa
+      841 gagcaccgat tatcaccaga agagggagac aattagattg gtcacggaag aactttatct
+      901 tttaagtaaa agaattgatg ataacatact attccacaaa acagtgatag ctaacagccc
+      961 cataatagct gacatggttg tatcattatc gttattagaa acattgtatg aaatgaagga
+     1021 tgtgattgaa gtgtacagca ggcagtgctt gtgaatttaa aataaa
+//

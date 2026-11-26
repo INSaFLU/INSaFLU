@@ -1,0 +1,850 @@
+LOCUS       1                2316 bp    cRNA    linear   VRL 15-APR-2025
+DEFINITION  Influenza A virus (A/Missouri/11/2025(H1N1)) segment 1 polymerase
+            PB2 (PB2) gene, complete cds.
+TITLE       Influenza A virus (A/Missouri/11/2025(H1N1)) segment 1 polymerase
+ACCESSION   PV502845
+VERSION     PV502845.1
+KEYWORDS    .
+SOURCE      Influenza A virus
+  ORGANISM  Influenza A virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Alphainfluenzavirus; Alphainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 2316)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 2316)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (15-APR-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19759016
+            NAME             :: A/Missouri/11/2025
+            TYPE             :: H1
+            Segment_name     :: PB2
+            HOST_AGE         :: 1
+            HOST_SEX         :: F
+            PASSAGE          :: Original
+            LOCATION         :: United States / Missouri
+            COLLECT_DATE     :: 30-Jan-2025
+            Lineage          :: A(H1N1)pdm09
+            SPECIMEN_ID      :: 1159479 ORIGINAL
+            SENDER_LAB       :: Missouri Department. of Health & Senior
+            Services
+            SEQLAB_SAMPLE_ID :: 3032558908
+            EPI_SEQUENCE_ID  :: EPI4043932
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..2316
+                     /organism="Influenza A virus"
+                     /mol_type="viral cRNA"
+                     /strain="A/Missouri/11/2025"
+                     /serotype="H1N1"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11320"
+                     /segment="1"
+                     /geo_loc_name="USA: Missouri"
+                     /collection_date="30-Jan-2025"
+                     /note="passage details:Original"
+     gene            16..2295
+                     /gene="PB2"
+     CDS             16..2295
+                     /gene="PB2"
+                     /codon_start=1
+                     /product="polymerase PB2"
+                     /protein_id="XRI62644.1"
+                     /translation="MERIKELRDLMSQSRTREILTKTTVDHMAIIKKYTSGRQEKNPA
+                     LRMKWMMAMKYPITADKRIMDMIPERNEQGQSLWSKMNDAGSDRVMVSPLAVTWWNRN
+                     GPTTSTVHYPKVYKTYFEKVERLKHGTFGPVHFRNQVKIRRRVDTNPGHADLSAKEAQ
+                     DVIMEVVFPNEVGARILTSESQLAITREKKEELQNCKIAPLMVAYMLERELVRKTRFL
+                     PVAGGTSSVYIEVLHLTQGTCWEQMYTPGGEVRNDDVDQSLIIAARNIVRRAAVSADP
+                     LASLLEMCHSTQIGGVKMVDILKQNPTEEQAVDICKAAIGLRISSSFSFGGFTFKRTS
+                     GSSVKKEEEMLTGNLQTLKLRVHEGYEEFTMVGRRATAILRKATRRLIQLIVSGRDEQ
+                     SIAEAIIVAMVFSQEDCMIKAVRGDLNFVNRANQRLNPMHQLLRHFQKDAKVLFQNWG
+                     IETIDNVMGMIGILPDMTPSTEMSMRGIRVSKMGVDEYSSTERVVVSIDRFLRVRDQR
+                     GNVLLSPEEVSETQGTEKLTITYSSSMMWEINGPESVLVNTYQWIIRNWEIVKIQWSQ
+                     DPTMLYNKMEFEPFQSLVPKATRSRYSGFVRTLFQQMRDVLGTFDTVQIIKLLPFAAA
+                     PPEQSRMQFSSLTVNVRGSGLRILVRGNSPVFNYNKATKRLTILGKDAGALTEDPDEG
+                     TSGVESAVLRGFLILGKEDKRYGPALSINELSNLAKGEKANVLIGQGDIVLVMKRKRD
+                     SSILTDSQTATKRIRMAIN"
+ORIGIN
+
+        1 tcaaatatat tcaatatgga gagaataaaa gagctgagag atctaatgtc gcagtcccgc
+       61 actcgcgaga tactcactaa aaccactgtg gaccatatgg ccatcatcaa gaagtacaca
+      121 tcgggaaggc aagagaagaa ccccgcgctc aggatgaagt ggatgatggc aatgaaatac
+      181 ccaattacgg cagacaagag aataatggac atgatcccag agaggaatga acaaggacag
+      241 tccctctgga gcaaaatgaa cgatgctgga tcagatcgag tgatggtatc acctctggca
+      301 gtaacgtggt ggaataggaa tggtccaaca acaagtacag ttcattaccc taaggtatat
+      361 aaaacttatt tcgaaaaagt cgaaaggtta aaacatggta ccttcggccc tgtccacttc
+      421 agaaatcaag ttaaaataag gaggagagtt gatacgaacc ctggccatgc agatctcagt
+      481 gccaaggagg cacaggatgt gattatggaa gttgttttcc caaatgaagt gggggcaaga
+      541 atactgacat cagagtcaca gctggcaata acaagagaga agaaagaaga gctccagaat
+      601 tgtaaaattg ctccattgat ggtggcgtac atgttagaaa gagaattggt ccgtaaaaca
+      661 aggtttctcc cagtagccgg tgggacaagc agtgtttata ttgaggtgtt gcacttgacc
+      721 caagggacgt gctgggagca gatgtacact ccaggaggag aagtgagaaa tgatgatgtt
+      781 gaccaaagct tgattatcgc tgctagaaac atagtaagaa gagcagcagt gtcagcagac
+      841 ccattagcat ctctcttgga gatgtgccac agcacacaga ttggaggtgt gaagatggtg
+      901 gacatcctta aacagaatcc aactgaggag caagccgtag acatatgcaa ggcagcaata
+      961 gggttgagga ttagctcatc tttcagtttt ggtgggttca ctttcaaaag gacaagcgga
+     1021 tcatcagtca agaaagaaga ggaaatgcta acgggcaacc tccaaacact gaaattaaga
+     1081 gtacatgaag ggtatgaaga attcacaatg gttgggagaa gagcaacagc tattctcaga
+     1141 aaggcaacca ggagattgat ccaattaata gtaagcggga gagacgagca gtcaatagct
+     1201 gaagcaataa ttgtggccat ggttttctca caagaggatt gcatgatcaa agcagttagg
+     1261 ggcgatctga actttgtcaa tagggcaaat cagagactga atcccatgca ccaactcttg
+     1321 aggcatttcc aaaaagatgc aaaggtgctt ttccagaact ggggaattga aaccatcgac
+     1381 aatgtgatgg gaatgatcgg aatactgccc gacatgaccc caagcacgga gatgtcaatg
+     1441 agaggaataa gagtcagcaa gatgggagta gatgaatact ccagcacgga gagagtggta
+     1501 gtgagtattg accgattttt gagggttaga gatcaaagag gaaacgtact attgtctcct
+     1561 gaagaagtca gtgaaacgca aggaactgag aagttgacaa taacttattc gtcatcaatg
+     1621 atgtgggaaa tcaacggccc tgagtcagtg ctagtcaaca cttatcaatg gataatcagg
+     1681 aactgggaaa ttgtgaaaat tcaatggtca caagacccca caatgttata caacaaaatg
+     1741 gaatttgaac catttcagtc tcttgttcct aaggcaacca gaagccggta cagtggattc
+     1801 gtaaggacac tgttccagca aatgagggat gtacttggga catttgacac tgtccaaata
+     1861 ataaaacttc tcccctttgc cgctgctcca ccagaacaga gcaggatgca attctcttca
+     1921 ttaactgtga atgtgagagg atcagggtta aggatactgg taagaggcaa ttctccagta
+     1981 ttcaattata acaaggcaac caaacgactt acgattcttg gaaaggatgc aggtgcattg
+     2041 actgaagatc cagatgaagg cacatctggg gtggagtctg ctgtcctgag aggattcctc
+     2101 attttaggca aagaagacaa gaggtatggc ccagcattaa gcatcaatga actgagcaat
+     2161 cttgctaaag gagagaaagc taatgtgcta attgggcagg gggacatagt gttggtaatg
+     2221 aaacgaaaac gggactctag catacttact gacagccaga cagcgaccaa aagaattcga
+     2281 atggccatca attagtgtcg aattgtttaa aaacga
+//
+LOCUS       2                2316 bp    cRNA    linear   VRL 15-APR-2025
+DEFINITION  Influenza A virus (A/Missouri/11/2025(H1N1)) segment 2 polymerase
+            PB1 (PB1) gene, complete cds; and nonfunctional PB1-F2 protein
+            (PB1-F2) gene, complete sequence.
+TITLE       Influenza A virus (A/Missouri/11/2025(H1N1)) segment 2 polymerase
+ACCESSION   PV502846
+VERSION     PV502846.1
+KEYWORDS    .
+SOURCE      Influenza A virus
+  ORGANISM  Influenza A virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Alphainfluenzavirus; Alphainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 2316)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 2316)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (15-APR-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19759016
+            NAME             :: A/Missouri/11/2025
+            TYPE             :: H1
+            Segment_name     :: PB1
+            HOST_AGE         :: 1
+            HOST_SEX         :: F
+            PASSAGE          :: Original
+            LOCATION         :: United States / Missouri
+            COLLECT_DATE     :: 30-Jan-2025
+            Lineage          :: A(H1N1)pdm09
+            SPECIMEN_ID      :: 1159479 ORIGINAL
+            SENDER_LAB       :: Missouri Department. of Health & Senior
+            Services
+            SEQLAB_SAMPLE_ID :: 3032558908
+            EPI_SEQUENCE_ID  :: EPI4043933
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..2316
+                     /organism="Influenza A virus"
+                     /mol_type="viral cRNA"
+                     /strain="A/Missouri/11/2025"
+                     /serotype="H1N1"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11320"
+                     /segment="2"
+                     /geo_loc_name="USA: Missouri"
+                     /collection_date="30-Jan-2025"
+                     /note="passage details:Original"
+     gene            13..2286
+                     /gene="PB1"
+     CDS             13..2286
+                     /gene="PB1"
+                     /codon_start=1
+                     /product="polymerase PB1"
+                     /protein_id="XRI62645.1"
+                     /translation="MDVNPTLLFLKIPAQNAISTTFPYTGDPPYSHGTGTGYTMDTVN
+                     RTHQYSEKGKWTTNTETGAPQLNPIDGPLPENNEPSGYAQTDCVLEAMAFLEESHPGI
+                     FENSCLETMEVVQQTRVDKLTQGRQTYDWTLNRNQPAATALANTIEVFRSNDLTANES
+                     GRLIDFLKDVMESMNKEEIEITTHFQRKRRVRDNMTKKMITQRTIGKKKQRLNKRGYL
+                     IRALTLNTMTKDAERGKLKRRAIATPGMQIRGFVYFVETLARSICEKLEQSGLPVGGN
+                     EKKAKLANVVRKMMTNSQDTEISFTITGDNTKWNENQNPRMFLAMITYITRNQPEWFR
+                     NILSMAPIMFSNKMARLGKGYMFESKRMKIRTQIPAEMLASIDLKYFNESTRKKIEKI
+                     RPLLMDGTASLSPGMMMGMFNMLSTVLGVSILNLGQKKYTKTTYWWDGLQSSDDFALI
+                     VNASNHEGIQAGVDRFYRTCKLVGINMSKKKSYINKTGTFEFTSFFYRYGFVANFSME
+                     LPSFGVSGVNESADMSIGVTVIKNNMINNDLGPATAQMALQLFIKDYRYTYRCHRGDT
+                     QIQTRRSFELKKLWDQTQSKVGLLVSDGGPNLYNIRNLHIPEVCLKWELMDDDYRGRL
+                     CNPLNPFVSHKEIDSVNNAVVMPAHGPAKSMEYDAVATTHSWIPKRNRSILNTSQRGI
+                     LEDEQMYQKCCNLFEKFFPSSSYRRPVGISSMVEAMVSRARIDARVEFESGRIKKEEF
+                     SEIMKICSTIEELRRQR"
+     gene            107..379
+                     /gene="PB1-F2"
+     misc_feature    107..379
+                     /gene="PB1-F2"
+                     /note="nonfunctional PB1-F2 protein due to mutation"
+ORIGIN
+
+        1 caaaccattt gaatggatgt caatccgact ctacttttcc taaaaattcc agcacaaaat
+       61 gccataagca ccacattccc ttatactgga gatcctccat acagccatgg aacaggaaca
+      121 ggatacacca tggacacagt aaacagaaca caccaatact cagaaaaggg gaagtggaca
+      181 acaaacacag aaactggtgc acctcagctc aatccgatag acggaccact acccgaaaat
+      241 aatgaaccaa gtgggtatgc acaaacagac tgtgttctag aggctatggc tttccttgaa
+      301 gaatcccatc caggaatatt tgaaaattca tgcctagaaa caatggaagt tgttcaacaa
+      361 acaagagtag ataaactgac tcaaggtcgc cagacttatg attggacatt aaacagaaat
+      421 caaccggcag caactgcatt ggccaacacc atagaagttt tcagatcgaa tgacctaaca
+      481 gctaacgagt caggaaggct aatagatttc ttaaaggatg tgatggaatc aatgaacaaa
+      541 gaggaaatag agataacaac ccactttcaa agaaaaagga gagtaagaga caacatgacc
+      601 aagaagatga tcacgcaaag aacaataggg aagaaaaaac agagactgaa taagagaggc
+      661 tatctaataa gagcactgac attaaatacg atgaccaaag atgcagagag aggcaaatta
+      721 aaaagaaggg ctatcgcaac acctgggatg cagattagag gtttcgtata ctttgttgaa
+      781 actttagcta ggagcatttg cgaaaagctt gaacagtctg ggctcccagt agggggcaat
+      841 gaaaagaagg ccaaattggc aaacgttgtg agaaagatga tgactaattc acaagataca
+      901 gagatttctt tcacaatcac tggggacaac actaaatgga atgagaatca aaatcctcga
+      961 atgttccttg caatgattac atatatcacc agaaatcaac ccgagtggtt tagaaacatc
+     1021 ctgagcatgg cacccataat gttctcaaat aaaatggcaa gactaggaaa agggtacatg
+     1081 ttcgagagta aaagaatgaa gattcgaaca caaataccag cagaaatgct agcaagcatt
+     1141 gatctgaagt atttcaatga atcaacaagg aagaaaattg agaagataag gcctctttta
+     1201 atggatggca cagcatcact gagtcctggg atgatgatgg gcatgttcaa catgctaagt
+     1261 acggtattgg gagtctcgat actgaatctt ggacaaaaga aatacaccaa gacaacatac
+     1321 tggtgggatg ggctccaatc atctgatgat tttgctctca tagtgaatgc atcaaaccat
+     1381 gaaggaatac aagcaggagt ggacagattc tacaggacct gcaaattagt gggaatcaac
+     1441 atgagcaaaa agaagtccta tataaataag acagggacat ttgaattcac aagctttttt
+     1501 tatcgctatg gatttgtggc taattttagc atggagctac ccagctttgg agtgtctgga
+     1561 gtaaatgaat cagctgacat gagtattgga gtaacagtga taaagaacaa catgataaac
+     1621 aatgaccttg gacctgcaac ggcccagatg gctcttcaat tgttcataaa agactacaga
+     1681 tacacatata ggtgtcatag gggagacaca caaattcaga cgagaagatc atttgagttg
+     1741 aagaagctat gggatcaaac ccaatcaaaa gtagggctat tagtatcaga tgggggacca
+     1801 aacttataca acatacggaa tcttcacatc cctgaagtct gtttaaaatg ggagctaatg
+     1861 gatgatgatt atcggggaag actttgtaat cccctgaatc cctttgtgag ccataaggag
+     1921 attgactctg taaacaatgc tgtggtaatg ccagcccatg gcccagccaa aagcatggaa
+     1981 tatgatgccg tcgctactac acattcctgg attcccaaga ggaatcgttc tattctcaac
+     2041 acaagccaaa ggggaattct tgaggatgaa cagatgtacc agaagtgttg caatttattc
+     2101 gagaaatttt ttcctagcag ttcatatagg agaccggttg gaatttctag catggtggag
+     2161 gccatggtgt ctagggccag gattgatgcc agagtcgaat ttgagtctgg acgaattaag
+     2221 aaagaagaat tctctgagat catgaagatc tgttccacca ttgaagaact cagacggcaa
+     2281 agataatgaa tttaacttgt ccttcatgaa aaaatg
+//
+LOCUS       3                2208 bp    cRNA    linear   VRL 15-APR-2025
+DEFINITION  Influenza A virus (A/Missouri/11/2025(H1N1)) segment 3 polymerase
+            PA (PA) and PA-X protein (PA-X) genes, complete cds.
+TITLE       Influenza A virus (A/Missouri/11/2025(H1N1)) segment 3 polymerase
+ACCESSION   PV502847
+VERSION     PV502847.1
+KEYWORDS    .
+SOURCE      Influenza A virus
+  ORGANISM  Influenza A virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Alphainfluenzavirus; Alphainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 2208)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 2208)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (15-APR-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19759016
+            NAME             :: A/Missouri/11/2025
+            TYPE             :: H1
+            Segment_name     :: PA
+            HOST_AGE         :: 1
+            HOST_SEX         :: F
+            PASSAGE          :: Original
+            LOCATION         :: United States / Missouri
+            COLLECT_DATE     :: 30-Jan-2025
+            Lineage          :: A(H1N1)pdm09
+            SPECIMEN_ID      :: 1159479 ORIGINAL
+            SENDER_LAB       :: Missouri Department. of Health & Senior
+            Services
+            SEQLAB_SAMPLE_ID :: 3032558908
+            EPI_SEQUENCE_ID  :: EPI4043931
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..2208
+                     /organism="Influenza A virus"
+                     /mol_type="viral cRNA"
+                     /strain="A/Missouri/11/2025"
+                     /serotype="H1N1"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11320"
+                     /segment="3"
+                     /geo_loc_name="USA: Missouri"
+                     /collection_date="30-Jan-2025"
+                     /note="passage details:Original"
+     gene            13..2163
+                     /gene="PA"
+     CDS             13..2163
+                     /gene="PA"
+                     /codon_start=1
+                     /product="polymerase PA"
+                     /protein_id="XRI62646.1"
+                     /translation="MEDFVRQCFNPMIIELAEKAMKEYGEDPKVETNKFAAICTHLEV
+                     CFMYSDFHFIDERGESIIIESGDPNALLKHRFEIIEGRDRIMAWTVVNSICNTTGIEK
+                     PKFLPDLYDYKENRFIEIGVTRREVHIYYLEKANKIKSEKTHIHIFSFTGEEMATKAD
+                     YTLDEESRARIKTRLFTIRQEMASRSLWDSFRQSERGEETIEEKFEITGTMRKLADQS
+                     LPPNFSCLENFRAYVDGFEPNGCIEGKLSQMSKEVNAKIEPFLKTTPRPLRLPDGPLC
+                     HQRSKFLLMDALKLSIEDPSHEGEGIPLYDAIKCMKTFFGWKEPKIVKPHEKGVNPNY
+                     LMTWNQVLAELQDIENEEKIPRTKNMKKTSQLKWALGENMAPEKVDFDDCKDVGDLKQ
+                     YDSDEPEPRSLASWVQNEFNKACELTDSSWIELDEIGEDVAPIEHVASMRRNYFTAEV
+                     SHCRATEYIMKGVYINTALLNASCAAMDDFQLIPMISKCRTKEGRRKTNLYGFIVKGR
+                     SHLRNDTDVVNFVSMEFSLTDPRLEPHKWEKYCVLEIGDMLLRTAIGQVSRPMFLYVR
+                     TNGTSKIKMKWGMEMRRCLLQSLQQIESMIEAESSVKEKDMTKEFFENKSETWPIGES
+                     PRGVEEGSIGKVCRTLLAKSVFNSLYASPQLEGFSAESRKLLLIVQALRDNLEPGTFD
+                     LGGLYEAIEECLINDPWVLLNASWFNSFLTHALK"
+     gene            13..712
+                     /gene="PA-X"
+     CDS             join(13..582,584..712)
+                     /gene="PA-X"
+                     /ribosomal_slippage
+                     /codon_start=1
+                     /product="PA-X protein"
+                     /protein_id="XRI62647.1"
+                     /translation="MEDFVRQCFNPMIIELAEKAMKEYGEDPKVETNKFAAICTHLEV
+                     CFMYSDFHFIDERGESIIIESGDPNALLKHRFEIIEGRDRIMAWTVVNSICNTTGIEK
+                     PKFLPDLYDYKENRFIEIGVTRREVHIYYLEKANKIKSEKTHIHIFSFTGEEMATKAD
+                     YTLDEESRARIKTRLFTIRQEMASRSLWDSFVSPKEAKKQLKKSLKLQELCASLPIKV
+                     SHQTSPALKTSEPM"
+ORIGIN
+
+        1 tactgatcca aaatggaaga ctttgtgcga caatgcttca atccaatgat catcgagctt
+       61 gcggaaaagg caatgaaaga atatggggaa gaccccaaag ttgaaactaa taagtttgct
+      121 gcaatttgca cacatttgga agtttgtttc atgtattcgg attttcattt cattgatgaa
+      181 cggggtgaat caataattat agaatctggt gacccaaatg cactattgaa gcaccgattt
+      241 gagataattg aaggaagaga ccgaatcatg gcctggacag tggtgaacag tatatgtaac
+      301 acaacaggga tagagaagcc taaatttctt cctgatttgt atgattacaa agagaaccgg
+      361 ttcattgaaa ttggagtaac acggagggaa gtccacatat attacctaga gaaagccaac
+      421 aaaataaaat ctgaaaagac acacattcac atcttttcat tcactggaga ggagatggcc
+      481 accaaagcag actacaccct tgacgaagaa agcagagcaa gaatcaaaac taggcttttc
+      541 actataagac aagaaatggc cagtaggagt ctatgggatt cctttcgtca gtccgaaaga
+      601 ggcgaagaaa caattgaaga aaagtttgaa attacaggaa ctatgcgcaa gcttgccgat
+      661 caaagtctcc caccaaactt ctcctgcctt gaaaacttca gagcctatgt agatggattc
+      721 gagccgaacg gctgcattga gggcaagctt tcccaaatgt caaaagaagt gaacgccaaa
+      781 attgaaccat tcttgaagac gacaccacgc cccctcagat tacctgatgg acctctttgc
+      841 catcagcgat caaagttcct gctgatggat gctctgaaat taagcattga agacccgagt
+      901 cacgaggggg aaggaatacc actatatgat gcaatcaaat gcatgaagac attctttggc
+      961 tggaaagagc ctaaaatagt caaaccacat gagaaaggcg taaatcccaa ttacctcatg
+     1021 acttggaatc aggtgctagc agagctacag gacattgaaa atgaagagaa aatcccaagg
+     1081 acaaagaaca tgaagaagac aagccaattg aagtgggcac tcggtgaaaa tatggcacct
+     1141 gaaaaagtgg actttgatga ctgtaaagat gttggagacc ttaaacagta tgacagtgat
+     1201 gagccagagc ccagatctct agcaagctgg gtccagaatg aattcaataa ggcatgtgaa
+     1261 ttgactgatt caagctggat agaacttgat gaaataggag aagatgttgc cccgattgaa
+     1321 catgtagcaa gcatgaggag gaactatttc acagcagaag tgtcccactg cagggctact
+     1381 gaatacataa tgaagggagt gtacataaat acggccttgc ttaatgcatc ctgtgcagcc
+     1441 atggatgact ttcagctgat tccaatgata agcaaatgta gaaccaaaga aggaagacgg
+     1501 aaaacaaacc tgtatgggtt cattgtaaag ggaagatctc atttgagaaa tgataccgat
+     1561 gtagtgaact ttgtaagtat ggagttctca ctcactgatc caagactgga accacacaaa
+     1621 tgggaaaaat actgtgttct tgaaatagga gacatgctat tgaggactgc gataggtcaa
+     1681 gtgtcgaggc ctatgttcct atatgtgaga accaatggaa cctccaaaat caagatgaaa
+     1741 tggggcatgg aaatgaggcg ctgccttctt caatctcttc aacagattga gagcatgatt
+     1801 gaagccgagt cttctgtcaa agagaaagac atgaccaagg aattctttga aaacaaatcg
+     1861 gaaacatggc caatcggaga gtcacccagg ggagtagaag aaggctctat tggaaaagta
+     1921 tgcagaacct tactggcaaa atctgtgttc aacagtctat atgcttctcc acaacttgag
+     1981 gggttttcag ctgaatcaag aaaattgctt ctcattgttc aggcacttag ggacaacctg
+     2041 gaacctggaa cctttgatct tggggggcta tatgaagcaa tcgaggagtg cttgattaat
+     2101 gatccctggg ttttgcttaa tgcatcttgg ttcaactcct tcctcacaca tgcactgaag
+     2161 tagttgtggc aatgctacta tttgctatcc atattgtcca aaaaagta
+//
+LOCUS       4                1752 bp    cRNA    linear   VRL 15-APR-2025
+DEFINITION  Influenza A virus (A/Missouri/11/2025(H1N1)) segment 4
+            hemagglutinin (HA) gene, complete cds.
+TITLE       Influenza A virus (A/Missouri/11/2025(H1N1)) segment 4
+ACCESSION   PV502848
+VERSION     PV502848.1
+KEYWORDS    .
+SOURCE      Influenza A virus
+  ORGANISM  Influenza A virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Alphainfluenzavirus; Alphainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 1752)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 1752)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (15-APR-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19759016
+            NAME             :: A/Missouri/11/2025
+            TYPE             :: H1
+            Segment_name     :: HA
+            HOST_AGE         :: 1
+            HOST_SEX         :: F
+            PASSAGE          :: Original
+            LOCATION         :: United States / Missouri
+            COLLECT_DATE     :: 30-Jan-2025
+            Lineage          :: A(H1N1)pdm09
+            SPECIMEN_ID      :: 1159479 ORIGINAL
+            SENDER_LAB       :: Missouri Department. of Health & Senior
+            Services
+            SEQLAB_SAMPLE_ID :: 3032558908
+            EPI_SEQUENCE_ID  :: EPI4043935
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..1752
+                     /organism="Influenza A virus"
+                     /mol_type="viral cRNA"
+                     /strain="A/Missouri/11/2025"
+                     /serotype="H1N1"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11320"
+                     /segment="4"
+                     /geo_loc_name="USA: Missouri"
+                     /collection_date="30-Jan-2025"
+                     /note="passage details:Original"
+     CDS             21..71
+                     /gene="HA_sp"
+                     /locus_tag="locus_00004a"
+                     /product="Hemagglutinin sig_peptide"
+     CDS             72..1052
+                     /gene="HA1"
+                     /locus_tag="locus_00004b"
+                     /product="Hemagglutinin HA1"
+     CDS             1053..1718
+                     /gene="HA2"
+                     /locus_tag="locus_00004c"
+                     /product="Hemagglutinin HA2"
+                     /translation="MKAILVVMLYTFTTANADTLCIGYHANNSTDTVDTVLEKNVTVT
+                     HSVNLLEDKHNGKLCKLRGVAPLHLGQCNIAGWILGNPECESLSTARSWSYIVETSNS
+                     DNGTCYPGDFINYEELREQLSSVSSFERFEIFPKASSWPNHDSDNGVTAACSHAGARS
+                     FYKNLIWLVKKGKSYPKINQTYINDKGKEVLVLWGIHHPPTITDQESLYQNADAYVFV
+                     GTSRYSKKFKPEIAARPKVRDQAGRMNYYWTLVEPGDKITFEATGNLVAPRYAFTMEK
+                     EAGSGIIISDTPVHDCNATCQTPEGAINTSLPFQNVHPITIGKCPKYVRSTKLRLATG
+                     LRNVPSIQSRGLFGAIAGFIEGGWTGMVDGWYGYHHQNDQGSGYAADLKSTQNAVDKI
+                     TNKVNSVIEKMNTQFTAVGKEFNHLEKRIENLNKKVDDGFLDVWTYNAELLVLLENER
+                     TLDYHDSNVKNLYEKVRHQLKNNAKETGNGCFEFYHKCDNTCMESVKNGTYDYPKYSE
+                     EAKLNREKIDGVKLDSTRIYQILAIYSTAASSLVLVVSLGAISFWMCSNGSLQCRICI
+                     "
+ORIGIN
+
+        1 ggaaaacaaa agcaacaaaa atgaaggcaa tactagtagt tatgctgtat acatttacaa
+       61 ccgcaaatgc agacacatta tgtataggtt atcatgcgaa caattcaaca gacactgtgg
+      121 acacagtact agaaaagaat gtaacagtaa cacactctgt caatcttcta gaagacaagc
+      181 ataacggaaa actatgcaaa ctaagaggag tagccccatt gcatttgggt caatgtaaca
+      241 ttgctggctg gatcctggga aatccagagt gtgaatcact atccacagca aggtcatggt
+      301 cctacattgt ggaaacatct aattcagaca atggaacgtg ttacccagga gatttcatca
+      361 attatgagga gctaagagag caattgagct cagtgtcatc atttgaaagg tttgaaatat
+      421 tccccaaggc aagttcatgg cctaatcatg actcggacaa tggtgtaacg gcagcatgtt
+      481 ctcacgctgg ggcaagaagc ttctacaaaa acttgatatg gctggttaaa aaaggaaaat
+      541 cgtacccaaa gatcaaccaa acctacatta atgataaagg gaaagaagtc ctcgtgctgt
+      601 ggggcattca ccatccaccc actattactg accaagaaag tctctatcag aatgcagatg
+      661 cgtatgtttt tgtggggaca tcaagataca gcaagaagtt caagccggaa atagcagcaa
+      721 gacccaaagt gagggatcaa gcagggagaa tgaactatta ctggacacta gtagaaccgg
+      781 gagacaaaat aacattcgaa gcaactggta atctagtggc accgaggtat gcattcacaa
+      841 tggaaaaaga agctggatct ggtattatca tttcagatac accagtccac gattgcaatg
+      901 caacttgtca gacacccgag ggtgctataa acaccagcct cccatttcaa aatgtacatc
+      961 cgatcacgat tgggaaatgt ccaaagtatg taagaagcac aaaactgagg ctggccacag
+     1021 gattgaggaa tgtcccgtct attcaatcta gaggcctatt cggggccatt gctggcttca
+     1081 tcgaaggggg gtggacaggg atggtcgatg gatggtacgg ttatcaccat caaaatgatc
+     1141 agggatcagg atatgcagcc gatctgaaga gcacacaaaa tgccgttgat aagattacca
+     1201 acaaagtaaa ttctgttatt gaaaagatga atacacagtt cacagcagtt ggtaaagagt
+     1261 tcaaccacct tgaaaaaaga atagaaaatc taaataaaaa ggttgatgat ggtttcctgg
+     1321 acgtttggac ttacaatgcc gaactgctgg ttctactgga aaatgaaaga actttggact
+     1381 atcacgattc aaatgtgaag aacttatatg aaaaagtaag acaccagtta aaaaacaatg
+     1441 ccaaggaaac tggaaacggc tgctttgaat tttaccacaa atgcgacaac acatgcatgg
+     1501 aaagtgtcaa gaatgggact tatgactacc caaaatactc agaggaagca aaattgaaca
+     1561 gagaaaaaat agatggagta aagctggact caacaaggat ttaccagatt ttggctatct
+     1621 attcaactgc tgccagttca ttggtactgg tagtctccct gggggcaatc agcttctgga
+     1681 tgtgctctaa tgggtctcta cagtgtagaa tatgtattta acattagaat ttctgaatca
+     1741 tgagaaaaac ac
+//
+LOCUS       5                1540 bp    cRNA    linear   VRL 15-APR-2025
+DEFINITION  Influenza A virus (A/Missouri/11/2025(H1N1)) segment 5 nucleocapsid
+            protein (NP) gene, complete cds.
+TITLE       Influenza A virus (A/Missouri/11/2025(H1N1)) segment 5 nucleocapsid
+ACCESSION   PV502849
+VERSION     PV502849.1
+KEYWORDS    .
+SOURCE      Influenza A virus
+  ORGANISM  Influenza A virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Alphainfluenzavirus; Alphainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 1540)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 1540)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (15-APR-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19759016
+            NAME             :: A/Missouri/11/2025
+            TYPE             :: H1
+            Segment_name     :: NP
+            HOST_AGE         :: 1
+            HOST_SEX         :: F
+            PASSAGE          :: Original
+            LOCATION         :: United States / Missouri
+            COLLECT_DATE     :: 30-Jan-2025
+            Lineage          :: A(H1N1)pdm09
+            SPECIMEN_ID      :: 1159479 ORIGINAL
+            SENDER_LAB       :: Missouri Department. of Health & Senior
+            Services
+            SEQLAB_SAMPLE_ID :: 3032558908
+            EPI_SEQUENCE_ID  :: EPI4043928
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..1540
+                     /organism="Influenza A virus"
+                     /mol_type="viral cRNA"
+                     /strain="A/Missouri/11/2025"
+                     /serotype="H1N1"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11320"
+                     /segment="5"
+                     /geo_loc_name="USA: Missouri"
+                     /collection_date="30-Jan-2025"
+                     /note="passage details:Original"
+     gene            34..1530
+                     /gene="NP"
+     CDS             34..1530
+                     /gene="NP"
+                     /codon_start=1
+                     /product="nucleocapsid protein"
+                     /protein_id="XRI62649.1"
+                     /translation="MASQGTKRSYEQMDTGGERQDATEIRASVGRMVGGIGRFYIQMC
+                     TELKLSDYDGRLIQNSITIERMVLSAFDERRNKYLEEHPSAGKDPKKTGGPIYRRIDG
+                     KWTRELILYDKEEIRRVWRQANNGEDATAGLTHLMIWHSNLNDATYQRTRALVRTGMD
+                     PRMCSLMQGSTLPRRSGAAGAAVKGVGTIAMELIRMIKRGINDRNFWRGENGRRTRIA
+                     YERMCNILKGKFQTAAQRAMMDQVRESRNPGNAEIEDLIFLARSALILRGSVAHKSCL
+                     PACVYGLAVASGHDFEREGYSLVGIDPFKLLQNSQVVSLMRPNENPAHKSQLVWMACH
+                     SAAFEDLRVSSFIRGKKVIPRGKLSTRGVQIASNENVETMDSNTLELRSRYWAIRTRS
+                     GGNTNQQKASAGQISVQPTFSVQRNLPFERATIMAAFSGNNEGRTSDMRTEVIRMMES
+                     AKPEDLSFQGRGVFELSDEKATNPIVPSFDMSNEGSYFFGDNAEEYDN"
+ORIGIN
+
+        1 gtagataatc actcaatgag tgacatcgaa gccatggcgt ctcaaggcac caaacgatca
+       61 tatgagcaaa tggatactgg tggggagcgc caggatgcca cagaaatcag agcatctgtt
+      121 ggaagaatgg ttggtggaat cgggagattc tacatccaaa tgtgcactga actaaaactc
+      181 agtgattatg atggacgact aattcagaac agtataacaa tagagaggat ggtgctttct
+      241 gcttttgatg agagaagaaa taaataccta gaagagcatc caagtgctgg gaaggaccct
+      301 aagaaaacag gaggacccat ctatagaaga atagatggaa aatggacaag agaactcatc
+      361 ctttatgaca aagaagaaat aaggagagtt tggcgccaag caaacaatgg cgaagatgca
+      421 acggcaggtc ttacccatct catgatttgg cattccaatc tgaatgatgc cacatatcag
+      481 aggacaagag cacttgtccg cactggaatg gatcccagaa tgtgctctct aatgcaaggt
+      541 tcaacacttc ctaggaggtc tggtgccgca ggtgctgcag taaaaggagt tggaacaata
+      601 gctatggagt taatcagaat gataaaacgt ggaatcaatg accgaaattt ctggaggggt
+      661 gaaaatggac gaaggacaag aattgcttat gaaagaatgt gcaatatcct caaaggaaaa
+      721 tttcaaacag ctgcccagag ggcaatgatg gatcaagtaa gagaaagtcg aaacccagga
+      781 aacgctgaaa ttgaagacct cattttcctg gcacggtcag cactcattct gaggggatca
+      841 gttgcacata aatcctgcct gcctgcttgt gtgtatgggc ttgcagtagc aagtggccat
+      901 gactttgaga gggaagggta ctcactggtc ggaatagacc cattcaaatt actccaaaac
+      961 agtcaagtgg tcagcctgat gagaccaaat gaaaatccag cccacaagag tcaactggta
+     1021 tggatggcat gccactccgc tgcatttgaa gatttgagag tatcaagttt cataagggga
+     1081 aagaaagtga tcccaagagg aaagctttcc acaagagggg ttcagattgc ttcaaatgag
+     1141 aatgtggaaa ccatggactc caacaccctg gaactaagaa gcagatactg ggccataaga
+     1201 accaggagtg gaggaaatac caatcaacag aaggcatctg caggtcagat cagtgtgcag
+     1261 cctacattct cagtgcagcg aaatctccct tttgaaaggg caaccattat ggcagcattc
+     1321 agcggaaaca atgaaggacg gacatccgac atgcgaacag aagttataag aatgatggaa
+     1381 agtgcaaagc cagaggattt gtccttccag ggacggggag tcttcgagct ctcggacgaa
+     1441 aaggcaacga acccgatcgt gccttccttt gacatgagta atgaagggtc ttatttcttc
+     1501 ggagacaatg cagaggagta tgacaattga agaaaaatac 
+//
+LOCUS       6                1433 bp    cRNA    linear   VRL 15-APR-2025
+DEFINITION  Influenza A virus (A/Missouri/11/2025(H1N1)) segment 6
+            neuraminidase (NA) gene, complete cds.
+TITLE       Influenza A virus (A/Missouri/11/2025(H1N1)) segment 6
+ACCESSION   PV502850
+VERSION     PV502850.1
+KEYWORDS    .
+SOURCE      Influenza A virus
+  ORGANISM  Influenza A virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Alphainfluenzavirus; Alphainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 1433)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 1433)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (15-APR-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19759016
+            NAME             :: A/Missouri/11/2025
+            TYPE             :: H1
+            Segment_name     :: NA
+            HOST_AGE         :: 1
+            HOST_SEX         :: F
+            PASSAGE          :: Original
+            LOCATION         :: United States / Missouri
+            COLLECT_DATE     :: 30-Jan-2025
+            Lineage          :: A(H1N1)pdm09
+            SPECIMEN_ID      :: 1159479 ORIGINAL
+            SENDER_LAB       :: Missouri Department. of Health & Senior
+            Services
+            SEQLAB_SAMPLE_ID :: 3032558908
+            EPI_SEQUENCE_ID  :: EPI4043934
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..1433
+                     /organism="Influenza A virus"
+                     /mol_type="viral cRNA"
+                     /strain="A/Missouri/11/2025"
+                     /serotype="H1N1"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11320"
+                     /segment="6"
+                     /geo_loc_name="USA: Missouri"
+                     /collection_date="30-Jan-2025"
+                     /note="passage details:Original"
+     gene            9..1418
+                     /gene="NA"
+     CDS             9..1418
+                     /gene="NA"
+                     /codon_start=1
+                     /product="neuraminidase"
+                     /protein_id="XRI62650.1"
+                     /translation="MNPNQKIITIGSICMTIGTANLILQIGNIISIWVSHSIQIGNQS
+                     QIETCNKSVITYENNTWVNQTFVNISNTNSAARQSVASVKLAGNSSLCPVSGWVIYSK
+                     DNSVRIGSKGDVFVIREPFISCSPLECRTFFLTQGALLNDKHSNGTIKDRSPYRTLMS
+                     CPIGEVPSPYNSRFESVAWSASACHDGTNWLTIGISGPDNGAVAVLKYNGIITDTIKS
+                     WRNKILRTQESECACVNGSCFTIMTDGPSDGQASYKIFRIEKGKITKSVEMKAPNYHY
+                     EECSCYPDSSEITCVCRDNWHGSNRPWVSFNQNLEYQMGYICSGVFGDNPRPNDKTGS
+                     CGPVSSNGANGVKGFSFKYGNGVWIGRTKSISSRKGFEMIWDPNGWTGTDNKFSKKQD
+                     IVGINEWSGYSGSFVQHPELTGLNCIRPCFWVELIRGRPEENTIWTSGSSISFCGVDS
+                     DIMGWSWPDGAELPFTIDN"
+ORIGIN
+
+        1 agtttaaaat gaatccaaac caaaagataa taaccattgg ttctatctgt atgacaattg
+       61 gaacggctaa cttaatatta caaattggaa acataatctc aatatgggtt agccactcaa
+      121 ttcaaattgg aaatcaaagc cagattgaaa catgcaataa aagcgtcatt acttatgaaa
+      181 acaacacttg ggtaaatcag acatttgtta acatcagcaa cactaactct gctgctagac
+      241 agtcagtggc ttccgtgaaa ttagcgggca attcctctct ctgccctgtt agtggatggg
+      301 ttatatacag taaagacaac agtgtaagaa tcggttccaa gggggatgtg tttgtcataa
+      361 gggaaccatt catatcatgc tctcccttgg aatgcagaac cttcttcttg actcaagggg
+      421 ctttgctaaa tgacaaacat tccaatggaa caattaaaga cagaagccca tatcgaaccc
+      481 taatgagctg tcctattggt gaagttccct ctccatacaa ctcaagattt gagtcagtcg
+      541 cttggtcagc aagtgcttgt catgatggca ccaattggct aacaattgga atttctggcc
+      601 cagacaatgg ggcagtggct gtgttaaaat acaatggcat aataacagac actatcaaga
+      661 gttggaggaa caagatattg agaacacaag agtctgaatg tgcatgtgta aatggttctt
+      721 gctttaccat aatgaccgat ggaccaagtg atggacaggc ctcatacaaa atcttcagaa
+      781 tagagaaggg aaagataacc aaatcagtcg aaatgaaggc ccctaattat cactatgaag
+      841 aatgctcctg ttaccctgat tctagtgaaa tcacatgtgt gtgcagggat aattggcatg
+      901 gctcgaatcg accttgggtg tctttcaacc agaatctgga atatcagatg ggatacatat
+      961 gcagtggggt tttcggagac aatccacgcc ctaatgataa gacaggcagt tgtggtccag
+     1021 tatcgtctaa tggagcaaat ggggtaaagg gattttcatt caaatacggc aatggtgttt
+     1081 ggatagggag aactaagagc attagttcaa gaaaaggttt tgagatgatt tgggatccga
+     1141 atggatggac tgggactgac aataaattct caaaaaagca agatattgta gggataaatg
+     1201 agtggtcggg gtatagcggg agttttgttc agcatccaga actaacaggg ctgaattgta
+     1261 taagaccttg cttctgggtt gaactaataa gaggacgacc cgaggagaac acaatctgga
+     1321 ctagcgggag cagcatatcc ttttgtggtg tagacagtga cattatgggt tggtcttggc
+     1381 cagacggtgc tgagttgcca ttcaccattg acaattaatt tgttcaaaaa act
+//
+LOCUS       7                1002 bp    cRNA    linear   VRL 15-APR-2025
+DEFINITION  Influenza A virus (A/Missouri/11/2025(H1N1)) segment 7 matrix
+            protein 2 (M2) and matrix protein 1 (M1) genes, complete cds.
+TITLE       Influenza A virus (A/Missouri/11/2025(H1N1)) segment 7 matrix
+ACCESSION   PV502851
+VERSION     PV502851.1
+KEYWORDS    .
+SOURCE      Influenza A virus
+  ORGANISM  Influenza A virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Alphainfluenzavirus; Alphainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 1002)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 1002)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (15-APR-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19759016
+            NAME             :: A/Missouri/11/2025
+            TYPE             :: H1
+            Segment_name     :: M
+            HOST_AGE         :: 1
+            HOST_SEX         :: F
+            PASSAGE          :: Original
+            LOCATION         :: United States / Missouri
+            COLLECT_DATE     :: 30-Jan-2025
+            Lineage          :: A(H1N1)pdm09
+            SPECIMEN_ID      :: 1159479 ORIGINAL
+            SENDER_LAB       :: Missouri Department. of Health & Senior
+            Services
+            SEQLAB_SAMPLE_ID :: 3032558908
+            EPI_SEQUENCE_ID  :: EPI4043930
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..1002
+                     /organism="Influenza A virus"
+                     /mol_type="viral cRNA"
+                     /strain="A/Missouri/11/2025"
+                     /serotype="H1N1"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11320"
+                     /segment="7"
+                     /geo_loc_name="USA: Missouri"
+                     /collection_date="30-Jan-2025"
+                     /note="passage details:Original"
+     gene            14..995
+                     /gene="M2"
+     CDS             join(14..39,728..995)
+                     /gene="M2"
+                     /codon_start=1
+                     /product="matrix protein 2"
+                     /protein_id="XRI62652.1"
+                     /translation="MSLLTEVETPTRSEWECKCSGSNDPLVTAANIIGILHLILWITD
+                     RLFFKCIYRRFKYGLKRGPSTEGVPESMREEYQQEQQSAVDVDDGHFVNIELE"
+     gene            14..772
+                     /gene="M1"
+     CDS             14..772
+                     /gene="M1"
+                     /codon_start=1
+                     /product="matrix protein 1"
+                     /protein_id="XRI62651.1"
+                     /translation="MSLLTEVETYVLSIIPSGPLKAEIAQRLESVFAGKNTDLEAIME
+                     WLKTRPILSPLTKGILGFVFTLTVPSERGLQRRRFIQNALNGNGDPNNMDRAVRLYKK
+                     LKREITFHGAKEVSLSYSTGALASCMGLIYNRMGTVTTEAAFGLVCATCEQIADSQHR
+                     SHRQMATTTNPLIRHENRMVLASTTAKAMEQVAGSSEQAAEAMEVANKTRQMVHAMRT
+                     IGTHPSSSAGLRDDLLENLQAYQKRMGVQMQRFK"
+ORIGIN
+
+        1 tagatgttta aagatgagtc ttctaaccga ggtcgaaacg tacgttcttt ctatcatccc
+       61 atcaggcccc ctcaaagccg agatcgcaca gagactggaa agtgtctttg caggaaagaa
+      121 cacagatctt gaggccatca tggaatggct aaagacaaga ccaatcttgt cacctctgac
+      181 taagggaatt ttaggatttg tgttcacgct caccgtgccc agtgagcgag gactgcagcg
+      241 tagacgcttt atccaaaatg ccctaaatgg aaatggggac ccgaacaaca tggatagagc
+      301 agttagacta tacaagaaac tcaaaagaga aataacgttc catggggcca aagaagtgtc
+      361 actaagctat tcaactggtg cacttgcaag ttgcatgggc ctcatataca acaggatggg
+      421 aacagtgacc acagaagctg ctttcggtct agtttgtgcc acttgtgaac agattgctga
+      481 ttcacagcat cggtctcaca gacaaatggc tactaccaca aatccactaa tcaggcatga
+      541 aaacagaatg gtgctggcta gcactacggc aaaggctatg gaacaggtgg ctggatcgag
+      601 tgaacaggca gcggaggcca tggaggttgc taataagact aggcagatgg tacatgcaat
+      661 gagaactatt ggaacccatc ctagctccag tgctggtcta agagatgacc ttcttgaaaa
+      721 tttacaggcc taccagaagc gaatgggagt gcaaatgcag cggttcaaat gatcctctcg
+      781 tcactgcagc aaacatcatt gggatcttgc acctgatatt gtggattact gatcgtcttt
+      841 ttttcaaatg catttatcgt cgctttaaat acggtttgaa aagagggcct tctacggaag
+      901 gagtgcctga gtccatgagg gaagaatatc aacaggagca gcagagtgct gtggatgttg
+      961 acgatggtca ttttgtcaac atagagctag agtaaaaaac ta
+//
+LOCUS       8                 865 bp    cRNA    linear   VRL 15-APR-2025
+DEFINITION  Influenza A virus (A/Missouri/11/2025(H1N1)) segment 8 nuclear
+            export protein (NEP) and nonstructural protein 1 (NS1) genes,
+            complete cds.
+TITLE       Influenza A virus (A/Missouri/11/2025(H1N1)) segment 8 nuclear
+ACCESSION   PV502852
+VERSION     PV502852.1
+KEYWORDS    .
+SOURCE      Influenza A virus
+  ORGANISM  Influenza A virus
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Alphainfluenzavirus; Alphainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 865)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Influenza Sequencing Activity group
+  JOURNAL   Unpublished
+REFERENCE   2  (bases 1 to 865)
+  AUTHORS   Steel,J., Kirby,M., Garten,R., Davis,T. and Dugan,V.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (15-APR-2025) Influenza Division, Centers for Disease
+            Control and Prevention, 1600 Clifton Road, N.E., Atlanta, GA 30333,
+            USA
+COMMENT     ##FluData-START##
+            EPI_ISOLATE_ID   :: EPI_ISL_19759016
+            NAME             :: A/Missouri/11/2025
+            TYPE             :: H1
+            Segment_name     :: NS
+            HOST_AGE         :: 1
+            HOST_SEX         :: F
+            PASSAGE          :: Original
+            LOCATION         :: United States / Missouri
+            COLLECT_DATE     :: 30-Jan-2025
+            Lineage          :: A(H1N1)pdm09
+            SPECIMEN_ID      :: 1159479 ORIGINAL
+            SENDER_LAB       :: Missouri Department. of Health & Senior
+            Services
+            SEQLAB_SAMPLE_ID :: 3032558908
+            EPI_SEQUENCE_ID  :: EPI4043929
+            ##FluData-END##
+FEATURES             Location/Qualifiers
+     source          1..865
+                     /organism="Influenza A virus"
+                     /mol_type="viral cRNA"
+                     /strain="A/Missouri/11/2025"
+                     /serotype="H1N1"
+                     /host="Homo sapiens"
+                     /db_xref="taxon:11320"
+                     /segment="8"
+                     /geo_loc_name="USA: Missouri"
+                     /collection_date="30-Jan-2025"
+                     /note="passage details:Original"
+     gene            15..852
+                     /gene="NEP"
+                     /gene_synonym="NS2"
+     CDS             join(15..44,517..852)
+                     /gene="NEP"
+                     /gene_synonym="NS2"
+                     /note="nonstructural protein 2"
+                     /codon_start=1
+                     /product="nuclear export protein"
+                     /protein_id="XRI62654.1"
+                     /translation="MESNTMSSFQDILMRMSKMQLGSSSEDLSGMVTRFESLKIYRDS
+                     LGEAVMRMGDLHYLQSRNEKWREQLGQKFEEIRWLIEEIRHRLKATENSFEQITFMQA
+                     LQLLLEVEQEIRAFSFQLI"
+     gene            15..674
+                     /gene="NS1"
+     CDS             15..674
+                     /gene="NS1"
+                     /codon_start=1
+                     /product="nonstructural protein 1"
+                     /protein_id="XRI62653.1"
+                     /translation="MESNTMSSFQVDCFLWHIRKRFADNGLGDAPFLDRLRRDQKSLK
+                     GRGNTLGLDIKTATLVGKQIVEWILKEESSETLRMAIASIPTSRYISDMTLEEMSRDW
+                     FMLMPRQKIIGPLCVRLDQAVMDKNIVLEANFSVIFNRLETLILLRAFTEEGTIVGEI
+                     SPLPSLPGHTYEDVKNAVGVLIGGLEWNGNTVRVSENIQRFAWRSCDENGRPSLPPEQ
+                     K"
+ORIGIN
+
+        1 gtgacaaaaa cataatggaa tccaacacca tgtcaagctt tcaggtagac tgttttcttt
+       61 ggcatattcg caaacgattt gcagacaatg gattgggtga tgccccattc ctcgatcggc
+      121 tacgccgaga tcaaaagtcc ttaaaaggaa gaggcaacac ccttggcctc gacatcaaaa
+      181 cagccactct tgttgggaaa caaattgtgg aatggatttt gaaagaggaa tccagcgaga
+      241 cacttagaat ggcaattgca tctataccta cttcgcgtta catttctgac atgaccctcg
+      301 aggaaatgtc acgagactgg ttcatgctta tgcctaggca aaagataata ggccctcttt
+      361 gcgtgcgatt ggaccaggcg gtcatggata agaacatagt actggaagca aacttcagtg
+      421 taatcttcaa ccgattagag accttgatac tactaagggc tttcactgag gagggaacaa
+      481 tagttggaga aatttcacca ttaccttctc ttccaggaca tacttatgag gatgtcaaaa
+      541 atgcagttgg ggtcctcatc ggaggacttg agtggaatgg taacacggtt cgagtctctg
+      601 aaaatataca gagattcgct tggagaagct gtgatgagaa tgggagacct tcactacctc
+      661 cagagcagaa atgagaaatg gcgggaacaa ttgggacaga aatttgagga aataagatgg
+      721 ttaattgaag aaatacgaca cagattgaaa gcgacagaaa atagtttcga gcaaataaca
+      781 tttatgcaag ccttacaact actgcttgaa gtagagcaag agataagagc tttctcgttt
+      841 cagcttattt aatgataaaa aacac
+//

@@ -1485,7 +1485,7 @@ class MetaReference(models.Model):
 
     @property
     def taxids_str(self):
-        return "_".join(self.taxids)
+        return "_".join(dict.fromkeys(self.taxids))
 
     @property
     def accids(self):

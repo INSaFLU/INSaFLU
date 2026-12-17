@@ -12,10 +12,10 @@ from braces.views import FormValidMessageMixin, LoginRequiredMixin
 from django import forms
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.files.temp import NamedTemporaryFile
 from django.db import transaction
 from django.db.models import Q
-from django.contrib.auth.decorators import login_required
 from django.http import (FileResponse, Http404, HttpResponse,
                          HttpResponseForbidden, HttpResponseNotFound,
                          HttpResponseRedirect, JsonResponse)
@@ -1115,7 +1115,7 @@ class TelefluProjectView(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Create
                 continue
 
             node_pk = available_path_nodes[node].pk
-            node_info = teleflu_node_info(node, params_df, node_pk)
+            node_info = teleflu_node_info(params_df, node)
             workflows.append(node_info)
 
         context["insaflu_connection_exists"] = (

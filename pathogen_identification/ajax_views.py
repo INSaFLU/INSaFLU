@@ -41,7 +41,8 @@ from pathogen_identification.utilities.utilities_general import \
 from pathogen_identification.utilities.utilities_pipeline import (
     SoftwareTreeUtils, Utils_Manager)
 from pathogen_identification.utilities.taxon_dashboard import (
-    build_taxon_dashboard, search_taxa_by_description)
+    build_taxon_dashboard, resolve_project_tag_id,
+    search_taxa_by_description)
 from pathogen_identification.utilities.utilities_views import (
     RawReferenceUtils, ReportSorter, SampleReferenceManager,
     set_control_reports)
@@ -1975,15 +1976,22 @@ def remove_tag_from_project(request):
 def search_taxon_dashboard(request):
     """
     intent: Search report descriptions in the user's projects and return selectable taxa without calculating stats.
-    constraints: Requires XMLHttpRequest; query parameter q is trimmed; results are scoped to the user's active projects/samples.
+    constraints: Requires XMLHttpRequest; query parameter q is trimmed; results are scoped to the user's active projects/samples and optional validated ProjectTag.
     side-effects: none (read-only).
     """
     data = {"is_ok": False, "matches": []}
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         query = (request.GET.get("q") or "").strip()
         try:
-            data["matches"] = search_taxa_by_description(request.user, query)
+            project_tag_id = resolve_project_tag_id(
+                request.user, request.GET.get("tag_id")
+            )
+            data["matches"] = search_taxa_by_description(
+                request.user, query, project_tag_id=project_tag_id
+            )
             data["is_ok"] = True
+        except ValueError as e:
+            data["error"] = str(e)
         except Exception as e:
             print(e)
             data["error"] = "Could not search report descriptions."
@@ -1995,7 +2003,7 @@ def search_taxon_dashboard(request):
 def get_taxon_dashboard(request):
     """
     intent: Calculate project, sample and historical-hit statistics for a selected taxon.
-    constraints: Requires XMLHttpRequest and a non-empty taxid; data is scoped to the requesting user's active projects/samples.
+    constraints: Requires XMLHttpRequest and a non-empty taxid; data is scoped to the requesting user's active projects/samples and optional validated ProjectTag.
     side-effects: none (read-only).
     """
     data = {"is_ok": False}
@@ -2005,8 +2013,17 @@ def get_taxon_dashboard(request):
             data["error"] = "A taxon id is required."
             return JsonResponse(data)
         try:
-            data.update(build_taxon_dashboard(request.user, taxid))
+            project_tag_id = resolve_project_tag_id(
+                request.user, request.GET.get("tag_id")
+            )
+            data.update(
+                build_taxon_dashboard(
+                    request.user, taxid, project_tag_id=project_tag_id
+                )
+            )
             data["is_ok"] = True
+        except ValueError as e:
+            data["error"] = str(e)
         except Exception as e:
             print(e)
             data["error"] = "Could not load the taxon dashboard."

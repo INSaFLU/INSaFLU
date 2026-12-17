@@ -5,6 +5,7 @@ from django.db.models import Count, Q
 from django.urls import reverse
 
 from pathogen_identification.models import (FinalReport, PIProject_Sample,
+                                            ProjectTag, ProjectTagAssignment,
                                             ReferenceTaxid, Taxon)
 
 SEARCH_TAXA_LIMIT = 50
@@ -161,18 +162,50 @@ def _iso_datetime(value: Any) -> Optional[str]:
     return str(value)
 
 
-def _scoped_reports(user) -> Any:
+def resolve_project_tag_id(user, raw_tag_id: Any) -> Optional[int]:
     """
-    intent: Restrict FinalReport lookups to active samples in the user's non-deleted projects.
-    constraints: Excludes deleted/profile projects and deleted samples; requires a project owner.
+    intent: Validate an optional ProjectTag filter id for the current user.
+    constraints: Blank/None yields None; provided values must be positive integers identifying an active tag owned by user; raises ValueError otherwise.
+    side-effects: none (read-only).
+    """
+    if raw_tag_id is None:
+        return None
+    raw = str(raw_tag_id).strip()
+    if raw == "":
+        return None
+    try:
+        tag_id = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Selected project tag is not available.") from exc
+    if tag_id <= 0 or not ProjectTag.objects.filter(
+        pk=tag_id, owner=user, is_deleted=False
+    ).exists():
+        raise ValueError("Selected project tag is not available.")
+    return tag_id
+
+
+def _scoped_reports(user, project_tag_id: Optional[int] = None) -> Any:
+    """
+    intent: Restrict FinalReport lookups to active samples in the user's non-deleted projects, optionally filtered by assigned ProjectTag.
+    constraints: Excludes deleted/profile projects and deleted samples; project_tag_id must already be resolved for user.
     side-effects: none (read-only queryset construction).
     """
-    return FinalReport.objects.filter(
+    queryset = FinalReport.objects.filter(
         sample__project__owner=user,
         sample__project__is_deleted=False,
         sample__project__is_profile=False,
         sample__is_deleted=False,
     )
+    if project_tag_id is not None:
+        project_ids = ProjectTagAssignment.objects.filter(
+            tag_id=project_tag_id,
+            tag__owner=user,
+            tag__is_deleted=False,
+            project__owner=user,
+            project__is_deleted=False,
+        ).values("project_id")
+        queryset = queryset.filter(sample__project_id__in=project_ids)
+    return queryset
 
 
 def _taxonomy_for_taxids(taxids: List[str]) -> Dict[str, Dict[str, Optional[str]]]:
@@ -270,10 +303,15 @@ def _taxon_info(taxid: str, taxon: Optional[Taxon]) -> Dict[str, Optional[str]]:
     return info
 
 
-def _matched_reports(user, taxid: str, taxon: Optional[Taxon]) -> Any:
+def _matched_reports(
+    user,
+    taxid: str,
+    taxon: Optional[Taxon],
+    project_tag_id: Optional[int] = None,
+) -> Any:
     """
     intent: Build the queryset of user reports matching a taxid exactly or through its lineage.
-    constraints: Matches FinalReport.taxid directly and ReferenceTaxid rows whose rank FKs reference the held Taxon.
+    constraints: Matches FinalReport.taxid directly and ReferenceTaxid rows whose rank FKs reference the held Taxon; respects optional ProjectTag scope.
     side-effects: none (read-only queryset construction).
     """
     if taxon is not None:
@@ -290,13 +328,18 @@ def _matched_reports(user, taxid: str, taxon: Optional[Taxon]) -> Any:
     else:
         match_filter = Q(taxid=taxid)
 
-    return _scoped_reports(user).filter(match_filter)
+    return _scoped_reports(user, project_tag_id=project_tag_id).filter(match_filter)
 
 
-def search_taxa_by_description(user, query: str, limit: int = SEARCH_TAXA_LIMIT) -> List[Dict[str, Any]]:
+def search_taxa_by_description(
+    user,
+    query: str,
+    limit: int = SEARCH_TAXA_LIMIT,
+    project_tag_id: Optional[int] = None,
+) -> List[Dict[str, Any]]:
     """
     intent: Return selectable report taxa matching a description substring without calculating dashboard stats.
-    constraints: query is trimmed and must be non-empty; scoped to the user's active project samples; returns at most limit distinct taxids.
+    constraints: query is trimmed and must be non-empty; scoped to the user's active project samples and optional resolved ProjectTag; returns at most limit distinct taxids.
     side-effects: none (read-only).
     """
     query = (query or "").strip()
@@ -304,7 +347,7 @@ def search_taxa_by_description(user, query: str, limit: int = SEARCH_TAXA_LIMIT)
         return []
 
     reports = (
-        _scoped_reports(user)
+        _scoped_reports(user, project_tag_id=project_tag_id)
         .filter(description__icontains=query)
         .exclude(taxid__isnull=True)
         .exclude(taxid="")
@@ -492,10 +535,14 @@ def _bucket_stats_payload(bucket: _AggregateBucket) -> Dict[str, Any]:
     }
 
 
-def build_taxon_dashboard(user, taxid: str) -> Dict[str, Any]:
+def build_taxon_dashboard(
+    user,
+    taxid: str,
+    project_tag_id: Optional[int] = None,
+) -> Dict[str, Any]:
     """
     intent: Calculate the selected taxon's per-user project, sample and historical-hit dashboard.
-    constraints: taxid must be non-empty; scoped to the user's active project samples; timeline groups one point per distinct non-null RunMain.last_modified timestamp.
+    constraints: taxid must be non-empty; scoped to the user's active project samples and optional resolved ProjectTag; timeline groups one point per distinct non-null RunMain.last_modified timestamp.
     side-effects: none (read-only).
     """
     taxid = str(taxid or "").strip()
@@ -503,7 +550,7 @@ def build_taxon_dashboard(user, taxid: str) -> Dict[str, Any]:
     taxon_payload = _taxon_info(taxid, taxon)
 
     reports = (
-        _matched_reports(user, taxid, taxon)
+        _matched_reports(user, taxid, taxon, project_tag_id=project_tag_id)
         .select_related(
             "run",
             "run__parameter_set__leaf__software_tree",

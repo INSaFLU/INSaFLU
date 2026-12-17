@@ -6,10 +6,12 @@
         searchTimer: null,
         searchXhr: null,
         dashboardXhr: null,
+        tagsXhr: null,
         chart: null,
         dashboard: null,
         activeProjectId: null,
-        selectedTaxid: null
+        selectedTaxid: null,
+        projectTagId: null
     };
 
     function escapeHtml(value) {
@@ -370,6 +372,59 @@
         $("#id_taxon_dashboard_timeline_section").show();
     }
 
+    function tagFilterData(data) {
+        if (state.projectTagId !== null && state.projectTagId !== undefined) {
+            data.tag_id = state.projectTagId;
+        }
+        return data;
+    }
+
+    function loadProjectTags() {
+        if (state.tagsXhr) {
+            state.tagsXhr.abort();
+            state.tagsXhr = null;
+        }
+        const xhr = $.ajax({
+            url: root().attr("tags-url"),
+            method: "GET",
+            dataType: "json",
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        });
+        state.tagsXhr = xhr;
+
+        xhr.done(function (data) {
+            if (!data || !data.is_ok) {
+                return;
+            }
+            const $select = $("#id_taxon_dashboard_tag_filter");
+            const previousTagId = state.projectTagId;
+            $select.empty().append($('<option value=""></option>').text("All projects"));
+            (data.tags || []).forEach(function (tag) {
+                $select.append(
+                    $('<option></option>').attr("value", String(tag.id)).text(tag.name)
+                );
+            });
+            if (previousTagId !== null) {
+                const previousValue = String(previousTagId);
+                if ($select.find('option[value="' + previousValue.replace(/"/g, "") + '"]').length) {
+                    $select.val(previousValue);
+                } else {
+                    state.projectTagId = null;
+                    $select.val("");
+                    if (state.selectedTaxid) {
+                        loadDashboard(state.selectedTaxid);
+                    } else {
+                        clearDashboardResults();
+                    }
+                }
+            }
+        }).always(function () {
+            if (state.tagsXhr === xhr) {
+                state.tagsXhr = null;
+            }
+        });
+    }
+
     function renderCandidates(matches) {
         const $container = $("#id_taxon_dashboard_candidates").empty();
         if (!matches || matches.length === 0) {
@@ -410,7 +465,7 @@
         const xhr = $.ajax({
             url: root().attr("dashboard-url"),
             method: "GET",
-            data: { taxid: taxid },
+            data: tagFilterData({ taxid: taxid }),
             dataType: "json",
             headers: { "X-Requested-With": "XMLHttpRequest" }
         });
@@ -452,7 +507,7 @@
         const xhr = $.ajax({
             url: root().attr("search-url"),
             method: "GET",
-            data: { q: query },
+            data: tagFilterData({ q: query }),
             dataType: "json",
             headers: { "X-Requested-With": "XMLHttpRequest" }
         });
@@ -476,6 +531,40 @@
             }
         });
     }
+
+    $(document).on("change", "#id_taxon_dashboard_tag_filter", function () {
+        const raw = $(this).val();
+        const parsed = raw ? parseInt(raw, 10) : null;
+        state.projectTagId = parsed !== null && !Number.isNaN(parsed) ? parsed : null;
+
+        if (state.searchTimer) {
+            clearTimeout(state.searchTimer);
+            state.searchTimer = null;
+        }
+        if (state.searchXhr) {
+            state.searchXhr.abort();
+            state.searchXhr = null;
+            $("#id_taxon_dashboard_search_spinner").hide();
+        }
+        if (state.dashboardXhr) {
+            state.dashboardXhr.abort();
+            state.dashboardXhr = null;
+            $("#id_taxon_dashboard_dashboard_spinner").hide();
+        }
+        clearError();
+
+        if (state.selectedTaxid) {
+            loadDashboard(state.selectedTaxid);
+            return;
+        }
+
+        clearDashboardResults();
+        $("#id_taxon_dashboard_candidates").empty();
+        const query = $("#id_taxon_dashboard_search").val() || "";
+        if (query.trim()) {
+            runSearch(query);
+        }
+    });
 
     $(document).on("input", "#id_taxon_dashboard_search", function () {
         const query = $(this).val() || "";
@@ -538,6 +627,14 @@
     });
 
     $(document).on("shown.bs.modal", "#id_taxon_dashboard_modal", function () {
+        try {
+            if (typeof $.unblockUI === "function") {
+                $.unblockUI();
+            }
+        } catch (e) {
+            // Ignore unblockUI failures; focus and tag loading must still proceed.
+        }
         $("#id_taxon_dashboard_search").trigger("focus");
+        loadProjectTags();
     });
 })(jQuery);

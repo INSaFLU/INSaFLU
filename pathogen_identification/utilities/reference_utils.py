@@ -361,115 +361,224 @@ def process_fasta(
         SeqIO.write(modified_records, output_handle, "fasta")
 
 
-def extract_file(accid):
-    """ "
-    This function takes the accid and returns the fasta file
-    Always replace accid_in_file with the accid - formats are specific to source files virosaurus and kraken2.
+def extract_reference_map_file(
+    reference_map: ReferenceSourceFileMap,
+) -> Optional[str]:
     """
+    intent: Extract one ReferenceSourceFileMap accession from its source FASTA into a normalized temporary FASTA.
+    constraints: reference_map.source_reference_file must be set and its filepath must exist; returns None when extraction fails or yields no sequence.
+    side-effects: creates and removes temporary files; invokes TelevirBioinf samtools extraction and header replacement.
+    """
+    if reference_map is None or reference_map.reference_source_file is None:
+        return None
 
     utils = Utils()
     televir_bioinf = TelevirBioinf()
 
-    references = ReferenceSourceFileMap.objects.filter(reference_source__accid=accid)
+    description = reference_map.reference_source.description or reference_map.accid
+    description_simple = description_to_name(description)
+    tmp_fasta = utils.get_temp_file(description_simple, ".fasta")
 
-    for reference in references:
-        description = reference.reference_source.description
-        description_simple = description_to_name(description)
-        tmp_fasta = utils.get_temp_file(description_simple, ".fasta")
+    source_file = reference_map.reference_source_file.filepath
+    if not source_file or not os.path.exists(source_file):
+        if os.path.exists(tmp_fasta):
+            os.remove(tmp_fasta)
+        return None
 
-        source_file = reference.reference_source_file.filepath
-
-        accid_in_file = reference.accid_in_file
-
-        extracted = televir_bioinf.extract_reference(
-            source_file, accid_in_file, tmp_fasta
+    accid_in_file = reference_map.accid_in_file
+    extracted = televir_bioinf.extract_reference(
+        source_file, accid_in_file, tmp_fasta
+    )
+    if extracted:
+        televir_bioinf.replace_in_file(
+            tmp_fasta, accid_in_file, reference_map.accid, starts_with=">"
         )
-        if extracted:
-            ## replace accid_in_file with the accid
-            televir_bioinf.replace_in_file(
-                tmp_fasta, accid_in_file, accid, starts_with=">"
-            )
+        return tmp_fasta
 
+    if os.path.exists(tmp_fasta):
+        os.remove(tmp_fasta)
+    return None
+
+
+def extract_file(accid):
+    """
+    intent: Return a temporary FASTA for the first extractable ReferenceSourceFileMap matching an accession.
+    constraints: accession maps may be multiple; unreadable or failed maps are skipped; returns None when none extract.
+    side-effects: creates temporary FASTA files via extract_reference_map_file.
+    """
+    references = ReferenceSourceFileMap.objects.filter(reference_source__accid=accid)
+    for reference in references:
+        tmp_fasta = extract_reference_map_file(reference)
+        if tmp_fasta is not None:
             return tmp_fasta
-        else:
-            if os.path.exists(tmp_fasta):
-                os.remove(tmp_fasta)
+    return None
+
+
+def _merge_fasta_files(fasta_files: List[str], output_prefix: str) -> Optional[str]:
+    """
+    intent: Concatenate prepared FASTA files into one temporary merged FASTA.
+    constraints: fasta_files must be non-empty; returns None when TelevirBioinf merge does not produce a non-empty file.
+    side-effects: creates a temporary merged FASTA via TelevirBioinf.merge_references.
+    """
+    if not fasta_files:
+        return None
+
+    televir_bioinf = TelevirBioinf()
+    merged_fasta = NamedTemporaryFile(
+        prefix=output_prefix, suffix=".fasta", delete=False
+    )
+    merged_fasta.close()
+    merged = televir_bioinf.merge_references(fasta_files, merged_fasta.name)
+    if not merged:
+        if os.path.exists(merged_fasta.name):
+            os.remove(merged_fasta.name)
+        return None
+    return merged_fasta.name
 
 
 def merge_multiple_refs(references: List[RawReference], output_prefix: str):
     """
-    This function takes a list of references and creates a merged fasta file.
-
+    intent: Merge FASTA sequences resolved by accession for a list of RawReference records.
+    constraints: failed accession extractions are skipped; returns None when no FASTA could be merged.
+    side-effects: invokes TelevirBioinf extraction/header replacement and writes/removes temporary FASTA files.
     """
-    merged_fasta = NamedTemporaryFile(
-        prefix=output_prefix, suffix=".fasta", delete=False
-    )
-
+    fasta_files = []
     for reference in references:
         fasta_file = extract_file(reference.accid)
         if fasta_file is None:
             continue
         process_fasta(fasta_file)
-        with open(fasta_file, "r") as reference_fasta:
-            merged_fasta.write(reference_fasta.read().encode())
+        fasta_files.append(fasta_file)
 
-    merged_fasta.flush()
-    merged_fasta.close()
+    merged_fasta_name = _merge_fasta_files(fasta_files, output_prefix)
+    for fasta_file in fasta_files:
+        if os.path.exists(fasta_file):
+            os.remove(fasta_file)
+    return merged_fasta_name
 
-    return merged_fasta.name
 
-
-def check_metaReference_exists(references: List[RawReference]):
+def merge_reference_maps(
+    reference_maps: List[ReferenceSourceFileMap], output_prefix: str
+) -> Optional[str]:
     """
-    This function takes a list of references and checks if a meta reference exists
+    intent: Merge FASTA sequences extracted from explicitly selected ReferenceSourceFileMap rows in submitted order.
+    constraints: every selected map must extract successfully and at least one map is required; returns None on any failure or empty output.
+    side-effects: invokes TelevirBioinf extraction/merge and writes/removes temporary FASTA files.
     """
+    if not reference_maps:
+        return None
 
-    meta_references = MetaReference.objects.filter(
-        project__id=references[0].run.project.id
+    fasta_files = []
+    try:
+        for reference_map in reference_maps:
+            fasta_file = extract_reference_map_file(reference_map)
+            if fasta_file is None:
+                return None
+            process_fasta(fasta_file)
+            fasta_files.append(fasta_file)
+        return _merge_fasta_files(fasta_files, output_prefix)
+    finally:
+        for fasta_file in fasta_files:
+            if os.path.exists(fasta_file):
+                os.remove(fasta_file)
+
+
+def _meta_reference_matches(
+    metaref: MetaReference,
+    reference_ids_sorted: List[int],
+    source_map_ids_sorted: Optional[List[int]] = None,
+    description: Optional[str] = None,
+) -> bool:
+    """
+    intent: Check whether an existing MetaReference matches selected raw references, selected source maps and description.
+    constraints: source_map_ids_sorted and description are optional filters; None skips that comparison.
+    side-effects: reads RawReferenceMap and MetaReference.source_reference_maps relations.
+    """
+    metaref_reference_ids = sorted(ref.id for ref in metaref.references)
+    if metaref_reference_ids != reference_ids_sorted:
+        return False
+    if source_map_ids_sorted is not None:
+        stored_map_ids = sorted(
+            metaref.source_reference_maps.values_list("pk", flat=True)
+        )
+        if stored_map_ids != source_map_ids_sorted:
+            return False
+    if description is not None and (metaref.description or "") != description:
+        return False
+    return True
+
+
+def check_metaReference_exists(
+    references: List[RawReference],
+    source_maps: Optional[List[ReferenceSourceFileMap]] = None,
+    description: Optional[str] = None,
+) -> bool:
+    """
+    intent: Determine whether a MetaReference already exists for the selected raw references and optional source maps/description.
+    constraints: references must be non-empty; source_maps/description are matched when provided.
+    side-effects: reads MetaReference, RawReferenceMap and source_reference_maps relations.
+    """
+    return (
+        retrieve_metaReference(references, source_maps, description) is not None
     )
 
-    metaref_ids = [metaref.metaid for metaref in meta_references]
-    reference_ids = [reference.id for reference in references]
-    reference_ids_sorted = sorted(reference_ids)
-    refid_code = "_".join([str(refid) for refid in reference_ids_sorted])
 
-    if refid_code in metaref_ids:
-        return True
-
-    return False
-
-
-def retrieve_metaReference(references: List[RawReference]):
+def retrieve_metaReference(
+    references: List[RawReference],
+    source_maps: Optional[List[ReferenceSourceFileMap]] = None,
+    description: Optional[str] = None,
+) -> Optional[MetaReference]:
     """
-    This function takes a list of references and checks if a meta reference exists
+    intent: Find an existing MetaReference matching the selected raw references and optional source maps/description.
+    constraints: references must be non-empty; returns None when no match exists.
+    side-effects: reads MetaReference, RawReferenceMap and source_reference_maps relations.
     """
-    meta_references = MetaReference.objects.filter(
-        project__id=references[0].run.project.id
-    )
-
-    reference_ids = [reference.id for reference in references]
-    reference_ids_sorted = sorted(reference_ids)
-    refid_code = "_".join([str(refid) for refid in reference_ids_sorted])
-
-    for metaref in meta_references:
-        if metaref.metaid == refid_code:
-            return metaref
-
-    return None
-
-
-def create_metaReference(references: List[RawReference]):
     if len(references) == 0:
         return None
 
-    if check_metaReference_exists(references):
-        return retrieve_metaReference(references)
-
-    description = (
-        f"{references[0].description} {references[0].accid}"
-        if len(references) == 1
-        else f"combined reference n{len(references)}"
+    meta_references = MetaReference.objects.filter(
+        project__id=references[0].run.project.id
     )
+    reference_ids_sorted = sorted(reference.id for reference in references)
+    source_map_ids_sorted = (
+        None
+        if source_maps is None
+        else sorted(reference_map.pk for reference_map in source_maps)
+    )
+
+    for metaref in meta_references:
+        if _meta_reference_matches(
+            metaref,
+            reference_ids_sorted,
+            source_map_ids_sorted,
+            description,
+        ):
+            return metaref
+    return None
+
+
+def create_metaReference(
+    references: List[RawReference],
+    description: Optional[str] = None,
+    source_maps: Optional[List[ReferenceSourceFileMap]] = None,
+) -> Optional[MetaReference]:
+    """
+    intent: Create or return the MetaReference for selected raw references, description and source maps.
+    constraints: references must be non-empty; description fallback is the legacy auto-description; source_maps are attached when provided.
+    side-effects: writes MetaReference, RawReferenceMap and MetaReference.source_reference_maps rows.
+    """
+    if len(references) == 0:
+        return None
+
+    if check_metaReference_exists(references, source_maps, description):
+        return retrieve_metaReference(references, source_maps, description)
+
+    if description is None:
+        description = (
+            f"{references[0].description} {references[0].accid}"
+            if len(references) == 1
+            else f"combined reference n{len(references)}"
+        )
     metaref = MetaReference(
         description=description,
         project=references[0].run.project,
@@ -483,7 +592,11 @@ def create_metaReference(references: List[RawReference]):
         )
         raw_ref_map.save()
 
+    if source_maps is not None:
+        metaref.source_reference_maps.add(*source_maps)
+
     return metaref
+
 
 
 
@@ -495,55 +608,108 @@ def check_metaReference_exists_from_ids(reference_ids: List[int]):
     return check_metaReference_exists(references)
 
 
-def create_combined_reference(
-    reference_ids: List[RawReference], output_prefix: str
-) -> Optional[MetaReference]:
+def _store_combined_reference_fasta(
+    metaref: MetaReference,
+    combined_fasta_name: str,
+    output_prefix: str,
+) -> str:
     """
-    This function takes a list of references and creates a combined fasta file
+    intent: Copy a merged FASTA into the TeleFlu reference media path and persist its path on MetaReference.
+    constraints: combined_fasta_name must exist; metaref must belong to a project with an owner.
+    side-effects: creates media directories, copies the FASTA, saves MetaReference.file_path.
     """
     utils = Utils()
     path_utils = PathUtils()
-    references = RawReference.objects.filter(id__in=reference_ids)
-    references = [reference for reference in references]
-
-    if check_metaReference_exists(references):
-        return retrieve_metaReference(references)
-
-    ### create combined fasta
-    combined_fasta_name = merge_multiple_refs(references, output_prefix)
-
-    ### create meta reference
-    metaref = create_metaReference(references)
-
-    if metaref is None:
-        return None
-
-    user_id = references[0].run.project.owner.id
-
-    ### Create reference filename
+    user_id = metaref.project.owner.id
     combined_fasta_name_final = f"{output_prefix}_{metaref.pk}.fasta"
-
-    ### move the files to the right place
     final_data_path = os.path.join(
         settings.MEDIA_ROOT,
         path_utils.get_path_to_teleflu_reference_file(user_id, metaref.id),
     )
-
-    sz_file_to = os.path.join(
-        final_data_path,
-        combined_fasta_name_final,
-    )
+    sz_file_to = os.path.join(final_data_path, combined_fasta_name_final)
     os.makedirs(final_data_path, exist_ok=True)
-
-    utils.copy_file(
-        combined_fasta_name,
-        sz_file_to,
-    )
-
+    utils.copy_file(combined_fasta_name, sz_file_to)
     metaref.file_path = sz_file_to
     metaref.save()
+    return sz_file_to
 
-    return metaref
+
+def create_combined_reference(
+    reference_ids: List[RawReference], output_prefix: str
+) -> Optional[MetaReference]:
+    """
+    intent: Create or reuse a MetaReference by merging FASTA sequences resolved from accession for RawReference ids.
+    constraints: reference_ids must resolve to references; merge failure returns None; legacy accession lookup path.
+    side-effects: writes MetaReference/RawReferenceMap rows, media FASTA file and temporary files.
+    """
+    references = list(RawReference.objects.filter(id__in=reference_ids))
+    if len(references) == 0:
+        return None
+
+    existing = retrieve_metaReference(references)
+    if existing is not None:
+        return existing
+
+    combined_fasta_name = merge_multiple_refs(references, output_prefix)
+    if combined_fasta_name is None:
+        return None
+
+    try:
+        metaref = create_metaReference(references)
+        if metaref is None:
+            return None
+        _store_combined_reference_fasta(metaref, combined_fasta_name, output_prefix)
+        return metaref
+    finally:
+        if os.path.exists(combined_fasta_name):
+            os.remove(combined_fasta_name)
+
+
+def create_combined_reference_from_maps(
+    references: List[RawReference],
+    source_maps: List[ReferenceSourceFileMap],
+    output_prefix: str,
+    description: Optional[str] = None,
+) -> Optional[MetaReference]:
+    """
+    intent: Create or reuse a MetaReference from selected RawReference rows and explicitly selected ReferenceSourceFileMap rows.
+    constraints: references and source_maps must be non-empty; description defaults to first reference description or accid; merge failure returns None.
+    side-effects: writes MetaReference, RawReferenceMap, source_reference_maps rows, media FASTA file and temporary files.
+    """
+    if len(references) == 0 or len(source_maps) == 0:
+        return None
+
+    reference_description = (
+        description
+        or references[0].description
+        or references[0].accid
+    )
+
+    existing = retrieve_metaReference(
+        references,
+        source_maps=source_maps,
+        description=reference_description,
+    )
+    if existing is not None:
+        return existing
+
+    combined_fasta_name = merge_reference_maps(source_maps, output_prefix)
+    if combined_fasta_name is None:
+        return None
+
+    try:
+        metaref = create_metaReference(
+            references,
+            description=reference_description,
+            source_maps=source_maps,
+        )
+        if metaref is None:
+            return None
+        _store_combined_reference_fasta(metaref, combined_fasta_name, output_prefix)
+        return metaref
+    finally:
+        if os.path.exists(combined_fasta_name):
+            os.remove(combined_fasta_name)
 
 
 def temp_fasta_copy(fasta_filepath: str):

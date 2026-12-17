@@ -1461,6 +1461,11 @@ class MetaReference(models.Model):
         Projects, on_delete=models.CASCADE, blank=True, null=True
     )
     file_path = models.CharField(max_length=300, blank=True, null=True)
+    source_reference_maps = models.ManyToManyField(
+        "ReferenceSourceFileMap",
+        blank=True,
+        related_name="meta_references",
+    )
 
     def __str__(self):
         return self.description
@@ -1469,6 +1474,10 @@ class MetaReference(models.Model):
     def references(self) -> List[RawReference]:
         ref_maps = RawReferenceMap.objects.filter(reference=self)
         return [ref_map.raw_reference for ref_map in ref_maps]
+
+    @property
+    def display_description(self):
+        return self.description or self.description_first
 
     @property
     def taxids(self):

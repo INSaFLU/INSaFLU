@@ -953,7 +953,7 @@ class ReferenceSourceTable(tables.Table):
 
 class TeleFluReferenceTable(tables.Table):
     select_ref = tables.CheckBoxColumn(
-        verbose_name=("Select One"),
+        verbose_name=("Select References"),
         accessor="pk",
         orderable=False,
         attrs={"th__input": {"name": "teleflu_select_ref", "style": "display: none;"}},
@@ -1004,6 +1004,51 @@ class TeleFluReferenceTable(tables.Table):
         if record.ensemble_ranking is None:
             return "Not available"
         return record.ensemble_ranking
+
+
+class TeleFluReferenceMapTable(tables.Table):
+    select_ref = tables.CheckBoxColumn(
+        verbose_name="Select",
+        accessor="pk",
+        orderable=False,
+        attrs={
+            "th__input": {
+                "id": "teleflu_map_select_all",
+                "class": "teleflu-map-select-all",
+                "type": "checkbox",
+            }
+        },
+    )
+    accid = tables.Column(verbose_name="Accession id", orderable=False)
+    description = tables.Column(verbose_name="Description", orderable=False)
+    taxid = tables.Column(verbose_name="Taxid", orderable=False)
+    source_file = tables.Column(verbose_name="Reference file", orderable=False)
+
+    class Meta:
+        attrs = {"class": "paleblue"}
+
+    def render_select_ref(self, value, record: ReferenceSourceFileMap):
+        return mark_safe(
+            '<input class="teleflu-reference-map-checkbox" name="teleflu_map_ref" id="teleflu_map_ref_{}" map_id="{}" type="checkbox" value="{}"/>'.format(
+                record.pk,
+                record.pk,
+                record.pk,
+            )
+        )
+
+    def render_accid(self, record: ReferenceSourceFileMap):
+        return record.reference_source.accid
+
+    def render_description(self, record: ReferenceSourceFileMap):
+        return record.reference_source.description
+
+    def render_taxid(self, record: ReferenceSourceFileMap):
+        return record.reference_source.taxid
+
+    def render_source_file(self, record: ReferenceSourceFileMap):
+        if record.reference_source_file is None:
+            return ""
+        return record.reference_source_file.file
 
 
 class TeleFluInsaFLuProjectTable(tables.Table):

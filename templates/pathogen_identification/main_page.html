@@ -476,7 +476,36 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-primary" id="teleflu_create-button" csrf="{{ csrf_token }}" href="{% url 'create_teleflu_project' %}" ref_index= "{{project_index}}" reload_ref= "{% url 'added_reference_table' %}">Create Project</button>
+          <button type="button" class="btn btn-primary" id="teleflu_create-button" csrf="{{ csrf_token }}" maps-url="{% url 'get_teleflu_reference_maps' %}" href="{% url 'create_teleflu_project' %}" ref_index= "{{project_index}}" reload_ref= "{% url 'added_reference_table' %}">Select Reference Maps</button>
+        </div>
+      </div>
+    </div>
+</div>
+
+<!-- The teleflu reference maps selection -->
+<div class="modal fade" id="teleflu_reference_maps_modal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel_teleflu_maps" data-backdrop="static">
+    <div class="modal-dialog modal-lg" role="document">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h4 class="modal-title" id="myModalLabel_teleflu_maps">Select Reference Maps</h4>
+            <p class="modal-title-description">Choose one reference map file for each selected accession to merge into the project reference.</p>
+          </div>
+          <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="position: absolute; top: 15px; right: 15px;">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="teleflu_reference_description">Reference description</label>
+            <input id="teleflu_reference_description" type="text" class="form-control" maxlength="200" placeholder="Reference description">
+          </div>
+          <div id="teleflu_reference_maps_table_div" class="table-container">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" id="teleflu_merge_create-button" csrf="{{ csrf_token }}" href="{% url 'create_teleflu_project' %}" ref_index="{{ project_index }}">Merge and Create Project</button>
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
         </div>
       </div>
     </div>

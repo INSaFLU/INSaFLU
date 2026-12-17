@@ -264,6 +264,11 @@ urlpatterns = [
         name="create_teleflu_project",
     ),
     path(
+        "Projects/teleflu_reference_maps",
+        PIajax_views.get_teleflu_reference_maps,
+        name="get_teleflu_reference_maps",
+    ),
+    path(
         "Projects/query_teleflu_project",
         PIajax_views.query_teleflu_projects,
         name="query_teleflu_projects",

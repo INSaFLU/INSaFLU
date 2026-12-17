@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.files.temp import NamedTemporaryFile
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.db.models.query import QuerySet
 from django.http import JsonResponse
 from django.template.loader import render_to_string
@@ -29,10 +30,11 @@ from pathogen_identification.models import (FinalReport, ParameterSet,
                                             ReferenceSourceFileMap, RunMain,
                                             SoftwareTreeNode, TelefluMapping,
                                             TeleFluProject, TeleFluSample)
-from pathogen_identification.tables import ReferenceSourceTable
+from pathogen_identification.tables import (
+    ReferenceSourceTable, TeleFluReferenceMapTable)
 from pathogen_identification.utilities.reference_utils import (
     check_file_reference_submitted, check_user_reference_exists,
-    create_combined_reference)
+    create_combined_reference_from_maps)
 from pathogen_identification.utilities.televir_bioinf import TelevirBioinf
 from pathogen_identification.utilities.televir_parameters import \
     TelevirParameters
@@ -46,7 +48,10 @@ from pathogen_identification.utilities.taxon_dashboard import (
 from pathogen_identification.utilities.utilities_views import (
     RawReferenceUtils, ReportSorter, SampleReferenceManager,
     set_control_reports)
-from pathogen_identification.views import inject__added_references
+from pathogen_identification.views import (
+    inject__added_references,
+    inject_references as inject_references_views,
+)
 from settings.constants_settings import ConstantsSettings as CS
 from settings.default_software_project_sample import DefaultProjectSoftware
 from utils.process_SGE import ProcessSched
@@ -1557,94 +1562,319 @@ def inject_references(references: list, request):
     return data
 
 
+def _validate_teleflu_reference_selection(request, ref_ids_raw):
+    """
+    intent: Validate TeleFlu RawReference selection and return unique-by-accid references in selection order.
+    constraints: ids must be non-empty valid integers resolving to existing RawReference rows in one project owned by request.user; duplicate accids keep the first selected reference.
+    side-effects: reads RawReference and Projects relations.
+    """
+    if len(ref_ids_raw) == 0:
+        return None, None, "is_empty"
+
+    try:
+        ref_ids = [int(x) for x in ref_ids_raw]
+    except (TypeError, ValueError):
+        return None, None, "is_error"
+
+    try:
+        refs_by_id = {
+            ref.pk: ref
+            for ref in RawReference.objects.filter(pk__in=ref_ids).select_related(
+                "run__project", "run__project__owner"
+            )
+        }
+        if any(ref_id not in refs_by_id for ref_id in ref_ids):
+            return None, None, "is_error"
+        refs = [refs_by_id[ref_id] for ref_id in ref_ids]
+    except Exception as e:
+        print(e)
+        return None, None, "is_error"
+
+    first_ref = refs[0]
+    if first_ref.run is None or first_ref.run.project is None:
+        return None, None, "is_error"
+
+    project = first_ref.run.project
+    if project.owner_id != request.user.id or any(
+        ref.run is None or ref.run.project_id != project.pk for ref in refs
+    ):
+        return None, None, "is_error"
+
+    unique_refs = []
+    seen_accids = set()
+    for ref in refs:
+        accid = ref.accid
+        if accid in seen_accids:
+            continue
+        seen_accids.add(accid)
+        unique_refs.append(ref)
+
+    if len(unique_refs) == 0:
+        return None, None, "is_error"
+
+    return unique_refs, project, None
+
+
+def _validate_teleflu_reference_maps(request, map_ids_raw, selected_refs):
+    """
+    intent: Validate selected ReferenceSourceFileMap rows for TeleFlu merging.
+    constraints: maps must be non-empty, good status, public or user-owned, readable on disk, cover every selected accid, and contain exactly one map per accid.
+    side-effects: reads ReferenceSourceFileMap and source file metadata from disk.
+    """
+    if len(map_ids_raw) == 0:
+        return None, "is_empty"
+
+    try:
+        map_ids = [int(x) for x in map_ids_raw]
+    except (TypeError, ValueError):
+        return None, "is_error"
+
+    try:
+        maps_by_id = {
+            reference_map.pk: reference_map
+            for reference_map in ReferenceSourceFileMap.objects.filter(
+                pk__in=map_ids
+            ).select_related(
+                "reference_source", "reference_source_file"
+            )
+        }
+        if any(map_id not in maps_by_id for map_id in map_ids):
+            return None, "is_error"
+        source_maps = [maps_by_id[map_id] for map_id in map_ids]
+    except Exception as e:
+        print(e)
+        return None, "is_error"
+
+    selected_accids = {ref.accid for ref in selected_refs}
+    selected_map_accids = set()
+    for reference_map in source_maps:
+        if reference_map.status != ReferenceSourceFileMap.STATUS_GOOD:
+            return None, "is_error"
+        if (
+            reference_map.reference_source is None
+            or reference_map.reference_source.accid not in selected_accids
+        ):
+            return None, "is_error"
+        accid = reference_map.reference_source.accid
+        if accid in selected_map_accids:
+            return None, "is_error"
+        selected_map_accids.add(accid)
+
+        source_file = reference_map.reference_source_file
+        if source_file is None:
+            return None, "is_error"
+        if source_file.owner_id not in (None, request.user.id):
+            return None, "is_error"
+        filepath = source_file.filepath
+        if not filepath or not os.path.exists(filepath):
+            return None, "is_error"
+
+    if selected_map_accids != selected_accids:
+        return None, "is_error"
+
+    return source_maps, None
+
+
+@login_required
+@csrf_protect
+def get_teleflu_reference_maps(request):
+    """
+    intent: Return available ReferenceSourceFileMap rows and default reference description for the selected TeleFlu references.
+    constraints: request must be XHR with non-empty valid ref_ids owned by request.user in one project; only good-status public/user-owned readable map files are returned.
+    side-effects: reads RawReference, ReferenceSourceFileMap and source file metadata; renders a table HTML fragment.
+    """
+    data = {
+        "is_ok": False,
+        "is_error": False,
+        "is_empty": False,
+        "references_count": 0,
+        "default_description": "",
+        "my_content": "",
+    }
+
+    if request.headers.get("x-requested-with") != "XMLHttpRequest":
+        data["is_error"] = True
+        return JsonResponse(data, status=400)
+
+    refs, project, error_key = _validate_teleflu_reference_selection(
+        request, request.POST.getlist("ref_ids[]")
+    )
+    if error_key is not None:
+        data[error_key] = True
+        return JsonResponse(data)
+
+    accids = [ref.accid for ref in refs if ref.accid]
+    if len(accids) == 0:
+        data["is_error"] = True
+        return JsonResponse(data)
+
+    try:
+        maps = list(
+            ReferenceSourceFileMap.objects.filter(
+                reference_source__accid__in=accids,
+                status=ReferenceSourceFileMap.STATUS_GOOD,
+                reference_source_file__isnull=False,
+            )
+            .filter(
+                Q(reference_source_file__owner__isnull=True)
+                | Q(reference_source_file__owner=request.user)
+            )
+            .select_related("reference_source", "reference_source_file")
+            .order_by(
+                "reference_source__accid",
+                "reference_source__description",
+                "reference_source_file__file",
+            )
+        )
+        maps = [
+            reference_map
+            for reference_map in maps
+            if reference_map.reference_source_file is not None
+            and reference_map.reference_source_file.filepath
+            and os.path.exists(reference_map.reference_source_file.filepath)
+        ]
+    except Exception as e:
+        print(e)
+        data["is_error"] = True
+        return JsonResponse(data)
+
+    default_description = refs[0].description or refs[0].accid or ""
+    data["default_description"] = default_description
+    data["references_count"] = len(maps)
+
+    if len(maps) == 0:
+        data["is_empty"] = True
+        return JsonResponse(data)
+
+    try:
+        data["my_content"] = render_to_string(
+            "pathogen_identification/teleflu_reference_maps_table_only.html",
+            {
+                "reference_maps_table": TeleFluReferenceMapTable(maps),
+                "references_count": len(maps),
+            },
+            request=request,
+        )
+    except Exception as e:
+        print(e)
+        data["is_error"] = True
+        return JsonResponse(data)
+
+    data["is_ok"] = True
+    return JsonResponse(data)
+
+
 @login_required
 @csrf_protect
 def create_teleflu_project(request):
     """
-    create teleflu project
+    intent: Create a TeleFlu project from selected references, selected reference maps and an optional reference description.
+    constraints: request must be XHR; refs, maps and samples must belong to one project owned by request.user; every selected accid must have exactly one readable good-status map; description falls back to first reference description and is limited to 200 chars.
+    side-effects: writes MetaReference/map rows, merged FASTA file, TeleFluProject and TeleFluSample rows inside a DB transaction.
     """
-    if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        data = {"is_ok": False, "is_error": False, "exists": False, "is_empty": False}
+    data = {"is_ok": False, "is_error": False, "exists": False, "is_empty": False}
 
-        ref_ids = request.POST.getlist("ref_ids[]")
+    if request.headers.get("x-requested-with") != "XMLHttpRequest":
+        data["is_error"] = True
+        return JsonResponse(data, status=400)
 
-        def teleflu_project_name_from_refs(ref_ids):
+    refs, project, error_key = _validate_teleflu_reference_selection(
+        request, request.POST.getlist("ref_ids[]")
+    )
+    if error_key is not None:
+        data[error_key] = True
+        return JsonResponse(data)
 
-            refs = [RawReference.objects.get(pk=int(x)) for x in ref_ids]
-            date_now_str = datetime.now().strftime("%Y%m%d")
-            if len(refs) == 0:
-                return "teleflu_project"
+    source_maps, error_key = _validate_teleflu_reference_maps(
+        request, request.POST.getlist("reference_map_ids[]"), refs
+    )
+    if error_key is not None:
+        data[error_key] = True
+        return JsonResponse(data)
 
-            if len(refs) == 1:
-                return f"televir_project_{refs[0].accid}_{date_now_str}"
+    reference_description = (request.POST.get("reference_description") or "").strip()
+    if reference_description == "":
+        reference_description = refs[0].description or refs[0].accid or ""
+    if len(reference_description) > 200:
+        data["is_error"] = True
+        return JsonResponse(data)
 
-            return f"televir_project_multiple_refs_{date_now_str}"
+    def teleflu_project_name_from_refs(refs):
+        date_now_str = datetime.now().strftime("%Y%m%d")
+        if len(refs) == 0:
+            return "teleflu_project"
+        if len(refs) == 1:
+            return f"televir_project_{refs[0].accid}_{date_now_str}"
+        return f"televir_project_multiple_refs_{date_now_str}"
 
-        def teleflu_project_description(ref_ids):
-            if len(ref_ids) == 0:
-                return "teleflu_project"
-            if len(ref_ids) == 1:
-                return "single reference project"
-            return "multiple references project"
+    def teleflu_project_description(refs):
+        if len(refs) == 0:
+            return "teleflu_project"
+        if len(refs) == 1:
+            return "single reference project"
+        return "multiple references project"
 
-        project_name = teleflu_project_name_from_refs(ref_ids)
+    project_name = teleflu_project_name_from_refs(refs)
 
-        first_ref = RawReference.objects.get(pk=int(ref_ids[0]))
+    sample_ids = get_project_checked_boxes(request, project.pk)
+    valid_sample_ids = set(
+        PIProject_Sample.objects.filter(
+            pk__in=sample_ids, project=project, project__owner=request.user
+        ).values_list("pk", flat=True)
+    )
+    if any(int(sample_id) not in valid_sample_ids for sample_id in sample_ids):
+        data["is_error"] = True
+        return JsonResponse(data)
 
-        project = first_ref.run.project
-        sample_ids = get_project_checked_boxes(request, project.pk)
-        date = datetime.now()
+    date = datetime.now()
 
-        try:
-            metareference = create_combined_reference(ref_ids, project_name)
+    try:
+        data["empty_content"] = inject_references_views(
+            [], request, table_type="teleflu_reference"
+        )["my_content"]
+
+        with transaction.atomic():
+            metareference = create_combined_reference_from_maps(
+                refs,
+                source_maps,
+                project_name,
+                description=reference_description,
+            )
 
             if not metareference:
                 data["is_error"] = True
                 return JsonResponse(data)
 
-            try:
-                teleflu_project = TeleFluProject.objects.get(
-                    televir_project=project,
-                    name=project_name,
-                    raw_reference=metareference,
-                    is_deleted=False,
-                )
+            teleflu_project, created = TeleFluProject.objects.get_or_create(
+                televir_project=project,
+                name=project_name,
+                raw_reference=metareference,
+                is_deleted=False,
+                defaults={
+                    "last_change_date": date,
+                    "description": teleflu_project_description(refs),
+                },
+            )
 
-                data["is_ok"] = True
+            if not created:
                 data["exists"] = True
-                data["project_id"] = teleflu_project.pk
-                data["project_name"] = teleflu_project.name
-
-                return JsonResponse(data)
-
-            except TeleFluProject.DoesNotExist:
-
-                teleflu_project = TeleFluProject(
-                    televir_project=project,
-                    name=project_name,
-                    last_change_date=date,
-                    description=teleflu_project_description(ref_ids),
-                    raw_reference=metareference,
-                )
-                teleflu_project.save()
 
             for sample_id in sample_ids:
-                sample = PIProject_Sample.objects.get(pk=int(sample_id))
-                TeleFluSample.objects.create(
+                TeleFluSample.objects.get_or_create(
                     teleflu_project=teleflu_project,
-                    televir_sample=sample,
+                    televir_sample_id=int(sample_id),
                 )
 
             data["is_ok"] = True
             data["project_id"] = teleflu_project.pk
             data["project_name"] = teleflu_project.name
 
-        except Exception as e:
-            print(e)
-            data["is_error"] = True
-            return JsonResponse(data)
-
+    except Exception as e:
+        print(e)
+        data["is_error"] = True
         return JsonResponse(data)
+
+    return JsonResponse(data)
 
 
 @login_required
@@ -1675,7 +1905,7 @@ def query_teleflu_projects(request):
                 tproject_data = {
                     "id": tproj.pk,
                     "samples": tproj.nsamples,
-                    "ref_description": tproj.raw_reference.description_first,
+                    "ref_description": tproj.raw_reference.display_description,
                     "ref_accid": tproj.raw_reference.accids_str,
                     "ref_taxid": tproj.raw_reference.taxids_str,
                     "insaflu_project": False if tproj.insaflu_project is None else True,

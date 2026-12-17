@@ -1055,7 +1055,7 @@ class TelefluProjectView(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Create
             teleflu_project.televir_project.pk
         )
         self.kwargs["teleflu_project_name"] = (
-            f"Focus: {teleflu_project.raw_reference.description_first}"
+            f"Focus: {teleflu_project.raw_reference.display_description}"
         )
 
     def get_context_data(self, **kwargs):
@@ -1127,7 +1127,7 @@ class TelefluProjectView(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Create
         context["teleflu_project_pk"] = teleflu_project_pk
         context["project_name"] = televir_project.name
         context["focus_teleflu"] = (
-            f"Focus: {this_project.raw_reference.description_first}"
+            f"Focus: {this_project.raw_reference.display_description}"
         )
         context["nav_project"] = True
         ###
@@ -1186,7 +1186,7 @@ class TelefluExcizedMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.
             teleflu_mapping.teleflu_project.televir_project.pk
         )
         self.kwargs["teleflu_project_name"] = (
-            f"Focus: {teleflu_mapping.teleflu_project.raw_reference.description_first}"
+            f"Focus: {teleflu_mapping.teleflu_project.raw_reference.display_description}"
         )
         self.kwargs["mapping_id"] = f"IGV Mapping Workflow {teleflu_mapping.leaf.id_str}"
 
@@ -1260,7 +1260,7 @@ class TelefluExcizedMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.
         context["project_index"] = televir_project_index
         context["teleflu_project_index"] = teleflu_project.pk
         context["teleflu_project_name"] = (
-            f"Focus: {teleflu_project.raw_reference.description_first}"
+            f"Focus: {teleflu_project.raw_reference.display_description}"
         )
         context["mapping_id"] = f"IGV Mapping Workflow {teleflu_mapping.leaf.id_str}"
 
@@ -1307,7 +1307,7 @@ class TelefluMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Templat
             teleflu_mapping.teleflu_project.televir_project.pk
         )
         self.kwargs["teleflu_project_name"] = (
-            f"Focus: {teleflu_mapping.teleflu_project.raw_reference.description_first}"
+            f"Focus: {teleflu_mapping.teleflu_project.raw_reference.display_description}"
         )
         self.kwargs["mapping_id"] = f"IGV Mapping Workflow {teleflu_mapping.leaf.id_str}"
 
@@ -1398,7 +1398,7 @@ class TelefluMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Templat
         context["project_index"] = televir_project_index
         context["teleflu_project_index"] = teleflu_project.pk
         context["teleflu_project_name"] = (
-            f"Focus: {teleflu_project.raw_reference.description_first}"
+            f"Focus: {teleflu_project.raw_reference.display_description}"
         )
         context["mapping_id"] = f"IGV Mapping Workflow {teleflu_mapping.leaf.id_str}"
 
@@ -1557,7 +1557,7 @@ class INSaFLUMappingIGV(LoginRequiredMixin, generic.TemplateView):
         context["project_index"] = televir_project_index
         context["teleflu_project_index"] = teleflu_project.pk
         context["teleflu_project_name"] = (
-            f"Focus: {teleflu_project.raw_reference.description_first}"
+            f"Focus: {teleflu_project.raw_reference.display_description}"
         )
         context["mapping_id"] = f"IGV Mapping Workflow {teleflu_project.pk}"
 

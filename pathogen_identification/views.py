@@ -1114,8 +1114,7 @@ class TelefluProjectView(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Create
             if available_path_nodes[node].pk in existing_mapping_pks:
                 continue
 
-            node_pk = available_path_nodes[node].pk
-            node_info = teleflu_node_info(params_df, node)
+            node_info = teleflu_node_info(params_df, available_path_nodes[node])
             workflows.append(node_info)
 
         context["insaflu_connection_exists"] = (

@@ -186,7 +186,7 @@
                     {% if data_exists %}
                     <div class="col-sm">
                         {% if preprocessing_downloads %}
-                        <div class="btn-group">
+                        <div class="btn-group" style="float: right;" >
                             <button type="button" class="btn btn-primary dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                 Download reads
                             </button>
@@ -194,14 +194,14 @@
                                 {% for group in preprocessing_downloads %}
                                 <h6 class="dropdown-header">{{ group.label }}</h6>
                                 {% if group.r1 %}
-                                <form method="post" action="{% url 'download_file' %}">
+                                <form method="post" action="{% url 'download_file' %}" style="padding: 0px; margin: 0px;">
                                     {% csrf_token %}
                                     <input type="hidden" name="file_path" value="{{ group.r1 }}">
                                     <button type="submit" class="dropdown-item">R1 (.gz)</button>
                                 </form>
                                 {% endif %}
                                 {% if group.r2 %}
-                                <form method="post" action="{% url 'download_file' %}">
+                                <form method="post" action="{% url 'download_file' %}" style="padding: 0px; margin: 0px;">
                                     {% csrf_token %}
                                     <input type="hidden" name="file_path" value="{{ group.r2 }}">
                                     <button type="submit" class="dropdown-item">R2 (.gz)</button>

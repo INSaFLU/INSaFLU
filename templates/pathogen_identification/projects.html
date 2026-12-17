@@ -264,8 +264,15 @@
             <div class="modal-body mw-100" style="max-height: 80vh; overflow-y: auto;">
                 <div id="id_taxon_dashboard_root" search-url="{% url 'taxon_dashboard_search' %}" dashboard-url="{% url 'taxon_dashboard' %}" tags-url="{% url 'get_user_tags' %}">
                     <div class="form-row align-items-end">
-                        <div class="form-group col-md-8 mb-2">
-                            <label for="id_taxon_dashboard_search">Search report description</label>
+                        <div class="form-group col-md-3 mb-2">
+                            <label for="id_taxon_dashboard_search_mode">Search by</label>
+                            <select id="id_taxon_dashboard_search_mode" class="form-control">
+                                <option value="report_description">Report description</option>
+                                <option value="taxon_name">Taxon name</option>
+                            </select>
+                        </div>
+                        <div class="form-group col-md-5 mb-2">
+                            <label for="id_taxon_dashboard_search" id="id_taxon_dashboard_search_label">Search report description</label>
                             <div class="input-group">
                                 <input id="id_taxon_dashboard_search" type="text" class="form-control" placeholder="Type an organism, gene or report description..." autocomplete="off">
                                 <div class="input-group-append">
@@ -281,7 +288,7 @@
                             </select>
                         </div>
                     </div>
-                    <small class="form-text text-muted">Matches FinalReport descriptions in your projects. Optionally restrict to projects with an assigned ProjectTag, then select a result to calculate its appearance and mapping statistics.</small>
+                    <small class="form-text text-muted">Search by FinalReport description or Taxon name in your projects. Taxon-name selection includes the selected taxon and taxa beneath it. Optionally restrict to projects with an assigned ProjectTag, then select a result to calculate its appearance and mapping statistics.</small>
                     <div id="id_taxon_dashboard_error" class="alert alert-warning" style="display:none;"></div>
                     <div id="id_taxon_dashboard_candidates" class="list-group mb-3" role="list"></div>
                     <div id="id_taxon_dashboard_selected" class="mb-3" style="display:none;"></div>

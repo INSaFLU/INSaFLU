@@ -11,8 +11,28 @@
         dashboard: null,
         activeProjectId: null,
         selectedTaxid: null,
-        projectTagId: null
+        projectTagId: null,
+        searchMode: "report_description"
     };
+
+    const SEARCH_MODES = {
+        report_description: {
+            label: "Search report description",
+            placeholder: "Type an organism, gene or report description...",
+            empty: "No matching report descriptions."
+        },
+        taxon_name: {
+            label: "Search taxon name",
+            placeholder: "Type a taxon name (e.g. Influenza A virus)...",
+            empty: "No matching taxa."
+        }
+    };
+
+    function updateSearchModeUi() {
+        const mode = SEARCH_MODES[state.searchMode] || SEARCH_MODES.report_description;
+        $("#id_taxon_dashboard_search_label").text(mode.label);
+        $("#id_taxon_dashboard_search").attr("placeholder", mode.placeholder);
+    }
 
     function escapeHtml(value) {
         return String(value === null || value === undefined ? "" : value)
@@ -49,7 +69,10 @@
         if (Number.isNaN(parsed.getTime())) {
             return String(value);
         }
-        return parsed.toLocaleString();
+        const day = String(parsed.getDate()).padStart(2, "0");
+        const month = String(parsed.getMonth() + 1).padStart(2, "0");
+        const year = parsed.getFullYear();
+        return day + "/" + month + "/" + year;
     }
 
     function windowsText(report) {
@@ -427,25 +450,41 @@
 
     function renderCandidates(matches) {
         const $container = $("#id_taxon_dashboard_candidates").empty();
+        const modeConfig = SEARCH_MODES[state.searchMode] || SEARCH_MODES.report_description;
         if (!matches || matches.length === 0) {
-            $container.append('<div class="text-muted small">No matching report descriptions.</div>');
+            $container.append('<div class="text-muted small">' + escapeHtml(modeConfig.empty) + "</div>");
             return;
         }
         matches.forEach(function (match) {
             const meta = [];
-            if (match.taxon_name) {
-                meta.push(match.taxon_name + (match.rank ? " (" + match.rank + ")" : ""));
-            }
-            if (match.taxid) {
-                meta.push("taxid " + match.taxid);
-            }
-            if (match.accid) {
-                meta.push(match.accid);
+            let title;
+            if (state.searchMode === "taxon_name") {
+                title = match.taxon_name || match.description || "(no taxon name)";
+                if (match.rank) {
+                    meta.push(match.rank);
+                }
+                if (match.taxid) {
+                    meta.push("taxid " + match.taxid);
+                }
+                if (match.lineage) {
+                    meta.push(match.lineage);
+                }
+            } else {
+                title = match.description || "(no description)";
+                if (match.taxon_name) {
+                    meta.push(match.taxon_name + (match.rank ? " (" + match.rank + ")" : ""));
+                }
+                if (match.taxid) {
+                    meta.push("taxid " + match.taxid);
+                }
+                if (match.accid) {
+                    meta.push(match.accid);
+                }
             }
             const $button = $('<button type="button" class="list-group-item list-group-item-action taxon-dashboard-candidate"></button>')
                 .attr("data-taxid", match.taxid)
                 .html(
-                    '<div><strong>' + escapeHtml(match.description || "(no description)") + "</strong></div>" +
+                    "<div><strong>" + escapeHtml(title) + "</strong></div>" +
                     '<div class="small text-muted">' + escapeHtml(meta.join(" • ")) + "</div>"
                 );
             $container.append($button);
@@ -507,7 +546,7 @@
         const xhr = $.ajax({
             url: root().attr("search-url"),
             method: "GET",
-            data: tagFilterData({ q: query }),
+            data: tagFilterData({ q: query, mode: state.searchMode }),
             dataType: "json",
             headers: { "X-Requested-With": "XMLHttpRequest" }
         });
@@ -560,6 +599,36 @@
 
         clearDashboardResults();
         $("#id_taxon_dashboard_candidates").empty();
+        const query = $("#id_taxon_dashboard_search").val() || "";
+        if (query.trim()) {
+            runSearch(query);
+        }
+    });
+
+    $(document).on("change", "#id_taxon_dashboard_search_mode", function () {
+        const value = $(this).val() || "report_description";
+        state.searchMode = SEARCH_MODES[value] ? value : "report_description";
+        updateSearchModeUi();
+
+        if (state.searchTimer) {
+            clearTimeout(state.searchTimer);
+            state.searchTimer = null;
+        }
+        if (state.searchXhr) {
+            state.searchXhr.abort();
+            state.searchXhr = null;
+            $("#id_taxon_dashboard_search_spinner").hide();
+        }
+        if (state.dashboardXhr) {
+            state.dashboardXhr.abort();
+            state.dashboardXhr = null;
+            $("#id_taxon_dashboard_dashboard_spinner").hide();
+        }
+        clearError();
+        clearDashboardResults();
+        $("#id_taxon_dashboard_candidates").empty();
+        state.selectedTaxid = null;
+
         const query = $("#id_taxon_dashboard_search").val() || "";
         if (query.trim()) {
             runSearch(query);
@@ -634,6 +703,7 @@
         } catch (e) {
             // Ignore unblockUI failures; focus and tag loading must still proceed.
         }
+        updateSearchModeUi();
         $("#id_taxon_dashboard_search").trigger("focus");
         loadProjectTags();
     });

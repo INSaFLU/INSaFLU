@@ -42,7 +42,7 @@ from pathogen_identification.utilities.utilities_pipeline import (
     SoftwareTreeUtils, Utils_Manager)
 from pathogen_identification.utilities.taxon_dashboard import (
     build_taxon_dashboard, resolve_project_tag_id,
-    search_taxa_by_description)
+    search_taxa_by_description, search_taxa_by_taxon_name)
 from pathogen_identification.utilities.utilities_views import (
     RawReferenceUtils, ReportSorter, SampleReferenceManager,
     set_control_reports)
@@ -1975,26 +1975,36 @@ def remove_tag_from_project(request):
 @csrf_protect
 def search_taxon_dashboard(request):
     """
-    intent: Search report descriptions in the user's projects and return selectable taxa without calculating stats.
-    constraints: Requires XMLHttpRequest; query parameter q is trimmed; results are scoped to the user's active projects/samples and optional validated ProjectTag.
+    intent: Search report descriptions or taxon names in the user's projects and return selectable taxa without calculating stats.
+    constraints: Requires XMLHttpRequest; query parameter q is trimmed; mode is report_description (default) or taxon_name; results are scoped to the user's active projects/samples and optional validated ProjectTag.
     side-effects: none (read-only).
     """
     data = {"is_ok": False, "matches": []}
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         query = (request.GET.get("q") or "").strip()
+        mode = (request.GET.get("mode") or "report_description").strip()
+        if mode not in ("report_description", "taxon_name"):
+            data["error"] = "Unknown search mode."
+            return JsonResponse(data)
         try:
             project_tag_id = resolve_project_tag_id(
                 request.user, request.GET.get("tag_id")
             )
-            data["matches"] = search_taxa_by_description(
-                request.user, query, project_tag_id=project_tag_id
-            )
+            if mode == "taxon_name":
+                matches = search_taxa_by_taxon_name(
+                    request.user, query, project_tag_id=project_tag_id
+                )
+            else:
+                matches = search_taxa_by_description(
+                    request.user, query, project_tag_id=project_tag_id
+                )
+            data["matches"] = matches
             data["is_ok"] = True
         except ValueError as e:
             data["error"] = str(e)
         except Exception as e:
             print(e)
-            data["error"] = "Could not search report descriptions."
+            data["error"] = "Could not search report descriptions or taxa."
     return JsonResponse(data)
 
 

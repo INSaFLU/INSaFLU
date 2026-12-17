@@ -263,6 +263,114 @@ def _get_taxon(taxid: str) -> Optional[Taxon]:
     return Taxon.objects.filter(taxid=numeric_taxid).first()
 
 
+def get_taxon_descendant_taxids(taxon: Taxon) -> List[int]:
+    """
+    intent: Identify every taxon strictly beneath a selected Taxon using the Taxon.parent tree.
+    constraints: Traverses breadth-first in batched levels; excludes the selected taxon itself; guards against cycles/duplicates.
+    side-effects: none (read-only).
+    """
+    seen_pks = {taxon.pk}
+    descendant_taxids = set()
+    frontier = [taxon.pk]
+
+    while frontier:
+        children = list(
+            Taxon.objects.filter(parent_id__in=frontier)
+            .values_list("pk", "taxid")
+        )
+        frontier = []
+        for child_pk, child_taxid in children:
+            if child_pk in seen_pks:
+                continue
+            seen_pks.add(child_pk)
+            descendant_taxids.add(child_taxid)
+            frontier.append(child_pk)
+
+    return sorted(descendant_taxids)
+
+
+def _relevant_taxon_taxids_for_reports(report_taxids) -> set:
+    """
+    intent: Collect Taxon.taxid values relevant to the user's current reports (report taxa, their ancestors and ReferenceTaxid lineage taxa).
+    constraints: Accepts report taxid strings; ignores non-numeric IDs and missing Taxon rows.
+    side-effects: none (read-only).
+    """
+    numeric_report_taxids = set()
+    for report_taxid in report_taxids:
+        try:
+            numeric_report_taxids.add(int(str(report_taxid).strip()))
+        except (TypeError, ValueError):
+            pass
+
+    relevant = set()
+    if numeric_report_taxids:
+        initial_taxa = list(
+            Taxon.objects.filter(taxid__in=list(numeric_report_taxids))
+            .only("pk", "taxid", "parent_id")
+        )
+        seen_pks = {taxon.pk for taxon in initial_taxa}
+        relevant.update(taxon.taxid for taxon in initial_taxa)
+        frontier = {
+            taxon.parent_id
+            for taxon in initial_taxa
+            if taxon.parent_id is not None
+        }
+
+        while frontier:
+            parents = list(
+                Taxon.objects.filter(pk__in=list(frontier))
+                .only("pk", "taxid", "parent_id")
+            )
+            frontier = set()
+            for parent in parents:
+                if parent.pk in seen_pks:
+                    continue
+                seen_pks.add(parent.pk)
+                relevant.add(parent.taxid)
+                if parent.parent_id is not None:
+                    frontier.add(parent.parent_id)
+
+    if report_taxids:
+        rank_fields = [field for field, _rank in REFERENCE_RANK_FIELDS]
+        reference_rows = ReferenceTaxid.objects.filter(
+            taxid__in=list(report_taxids)
+        ).values(*[f"{field}__taxid" for field in rank_fields])
+        for row in reference_rows:
+            for field in rank_fields:
+                reference_taxid = row.get(f"{field}__taxid")
+                if reference_taxid is not None:
+                    relevant.add(reference_taxid)
+
+    return relevant
+
+
+def _lineage_for_taxon(taxon: Taxon, cache: Dict[int, Taxon]) -> str:
+    """
+    intent: Build a display lineage string by climbing Taxon.parent.
+    constraints: Reuses cache by Taxon pk; guards against cycles; returns names from root to taxon.
+    side-effects: populates the supplied cache with loaded parent Taxon rows.
+    """
+    names = []
+    seen = set()
+    node = taxon
+    while node is not None and node.pk not in seen:
+        seen.add(node.pk)
+        names.append(node.name)
+        if not node.parent_id:
+            break
+        parent = cache.get(node.parent_id)
+        if parent is None:
+            parent = (
+                Taxon.objects.filter(pk=node.parent_id)
+                .only("pk", "name", "parent_id")
+                .first()
+            )
+            if parent is not None:
+                cache[parent.pk] = parent
+        node = parent
+    return " > ".join(reversed(names))
+
+
 def _taxon_info(taxid: str, taxon: Optional[Taxon]) -> Dict[str, Optional[str]]:
     """
     intent: Build the selected taxon header, preferring the Taxon tree lineage.
@@ -310,21 +418,34 @@ def _matched_reports(
     project_tag_id: Optional[int] = None,
 ) -> Any:
     """
-    intent: Build the queryset of user reports matching a taxid exactly or through its lineage.
-    constraints: Matches FinalReport.taxid directly and ReferenceTaxid rows whose rank FKs reference the held Taxon; respects optional ProjectTag scope.
+    intent: Build the queryset of user reports matching a taxid or any Taxon beneath it.
+    constraints: Computes the selected Taxon's subtree; matches FinalReport.taxid and ReferenceTaxid lineage rank FKs against that subtree; falls back to exact taxid when Taxon metadata is missing; respects optional ProjectTag scope.
     side-effects: none (read-only queryset construction).
     """
     if taxon is not None:
+        subtree_taxids = set(get_taxon_descendant_taxids(taxon))
+        subtree_taxids.add(taxon.taxid)
+        subtree_taxid_list = sorted(subtree_taxids)
+        subtree_taxid_strings = [
+            str(taxid_value) for taxid_value in subtree_taxid_list
+        ]
+
         lineage_filter = Q()
         for field, _rank in REFERENCE_RANK_FIELDS:
-            lineage_filter |= Q(**{field: taxon})
+            lineage_filter |= Q(
+                **{f"{field}__taxid__in": subtree_taxid_list}
+            )
         reference_taxids = (
-            ReferenceTaxid.objects.filter(lineage_filter)
+            ReferenceTaxid.objects.filter(
+                Q(taxid__in=subtree_taxid_strings) | lineage_filter
+            )
             .exclude(taxid__isnull=True)
             .exclude(taxid="")
             .values("taxid")
         )
-        match_filter = Q(taxid=taxid) | Q(taxid__in=reference_taxids)
+        match_filter = Q(taxid__in=subtree_taxid_strings) | Q(
+            taxid__in=reference_taxids
+        )
     else:
         match_filter = Q(taxid=taxid)
 
@@ -388,6 +509,58 @@ def search_taxa_by_description(
             }
         )
     return matches
+
+
+def search_taxa_by_taxon_name(
+    user,
+    query: str,
+    limit: int = SEARCH_TAXA_LIMIT,
+    project_tag_id: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    """
+    intent: Return selectable taxa whose Taxon.name matches a query, restricted to taxa relevant to the user's scoped reports.
+    constraints: query is trimmed and must be non-empty; candidates must be report taxa or ancestors/lineage taxa present in the scoped reports; returns at most limit taxa; does not calculate dashboard stats.
+    side-effects: none (read-only).
+    """
+    query = (query or "").strip()
+    if not query:
+        return []
+
+    scoped_reports = _scoped_reports(user, project_tag_id=project_tag_id)
+    report_taxids = set(
+        scoped_reports.exclude(taxid__isnull=True)
+        .exclude(taxid="")
+        .values_list("taxid", flat=True)
+        .distinct()
+    )
+    if not report_taxids:
+        return []
+
+    relevant_taxids = _relevant_taxon_taxids_for_reports(report_taxids)
+    if not relevant_taxids:
+        return []
+
+    taxa = list(
+        Taxon.objects.filter(
+            taxid__in=list(relevant_taxids),
+            name__icontains=query,
+        ).order_by("name")[:limit]
+    )
+    if not taxa:
+        return []
+
+    lineage_cache: Dict[int, Taxon] = {}
+    return [
+        {
+            "taxid": str(taxon.taxid),
+            "description": taxon.name or "",
+            "accid": "",
+            "taxon_name": taxon.name or "",
+            "rank": taxon.rank,
+            "lineage": _lineage_for_taxon(taxon, lineage_cache),
+        }
+        for taxon in taxa
+    ]
 
 
 def _run_label(run: Any) -> Optional[str]:

@@ -7,6 +7,7 @@ from Bio import SeqIO
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.files.temp import NamedTemporaryFile
+from django.db import IntegrityError, transaction
 from django.db.models.query import QuerySet
 from django.http import JsonResponse
 from django.template.loader import render_to_string
@@ -39,6 +40,8 @@ from pathogen_identification.utilities.utilities_general import \
     get_services_dir
 from pathogen_identification.utilities.utilities_pipeline import (
     SoftwareTreeUtils, Utils_Manager)
+from pathogen_identification.utilities.taxon_dashboard import (
+    build_taxon_dashboard, search_taxa_by_description)
 from pathogen_identification.utilities.utilities_views import (
     RawReferenceUtils, ReportSorter, SampleReferenceManager,
     set_control_reports)
@@ -1776,7 +1779,9 @@ from pathogen_identification.models import ProjectTag, ProjectTagAssignment
 @csrf_protect
 def get_user_tags(request):
     """
-    Get all tags for the current user
+    intent: List the current user's active project tags with descriptions.
+    constraints: Requires XMLHttpRequest; only returns tags owned by the requesting user with is_deleted=False.
+    side-effects: none (read-only).
     """
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         data = {"is_ok": False, "tags": []}
@@ -1785,7 +1790,9 @@ def get_user_tags(request):
         tags = ProjectTag.objects.filter(owner=user, is_deleted=False)
 
         for tag in tags:
-            data["tags"].append({"id": tag.id, "name": tag.name})
+            data["tags"].append(
+                {"id": tag.id, "name": tag.name, "description": tag.description}
+            )
 
         data["is_ok"] = True
         return JsonResponse(data)
@@ -1794,7 +1801,9 @@ def get_user_tags(request):
 @csrf_protect
 def get_project_tags(request):
     """
-    Get all tags for a specific project
+    intent: List active tags assigned to an owned project with their descriptions.
+    constraints: Requires XMLHttpRequest; project must belong to the requesting user; soft-deleted tags are excluded.
+    side-effects: none (read-only).
     """
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         data = {"is_ok": False, "tags": []}
@@ -1804,9 +1813,14 @@ def get_project_tags(request):
         project = Projects.objects.filter(pk=project_id, owner=user).first()
 
         if project:
-            tags = ProjectTagAssignment.objects.filter(project=project).select_related("tag")
+            tags = ProjectTagAssignment.objects.filter(
+                project=project, tag__is_deleted=False
+            ).select_related("tag")
             for tag_assignment in tags:
-                data["tags"].append({"id": tag_assignment.tag.pk, "name": tag_assignment.tag.name})
+                tag = tag_assignment.tag
+                data["tags"].append(
+                    {"id": tag.pk, "name": tag.name, "description": tag.description}
+                )
 
             data["is_ok"] = True
         return JsonResponse(data)
@@ -1815,7 +1829,9 @@ def get_project_tags(request):
 @csrf_protect
 def delete_project_tag(request):
     """
-    Delete a tag for the current user
+    intent: Soft-delete a project tag owned by the current user.
+    constraints: Requires POST and XMLHttpRequest; tag must be owned by the requesting user and active.
+    side-effects: Sets ProjectTag.is_deleted=True; existing assignments are left inert.
     """
     data = {"is_ok": False}
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
@@ -1827,7 +1843,8 @@ def delete_project_tag(request):
         tag = ProjectTag.objects.filter(id=tag_id, owner=user, is_deleted=False).first()
 
         if tag:
-            tag.save()
+            tag.is_deleted = True
+            tag.save(update_fields=["is_deleted"])
             data["is_ok"] = True
 
     return JsonResponse(data)
@@ -1835,25 +1852,47 @@ def delete_project_tag(request):
 @csrf_protect
 def create_user_project_tag(request):
     """
-    Create a new tag for the current user
+    intent: Create an active project tag for the current user with a unique name per owner.
+    constraints: Requires XMLHttpRequest; name is case-sensitively unique among the owner's active tags; blank names auto-generate the next free "Tag N".
+    side-effects: Inserts a ProjectTag row; returns the created tag or an error message.
     """
 
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         data = {"is_ok": False}
 
         user = request.user
-        tag_name = request.POST.get("name", "").strip()
+        tag_name = (request.POST.get("name") or "").strip()
+        description = (request.POST.get("description") or "").strip()
 
         if tag_name == "":
-            n_user_tags = ProjectTag.objects.filter(owner=user, is_deleted=False).count()
-            tag_name = f"Tag {n_user_tags + 1}"
-            if ProjectTag.objects.filter(name=tag_name, owner=user, is_deleted=False).exists():
-                tag_name = f""
+            n = ProjectTag.objects.filter(owner=user, is_deleted=False).count() + 1
+            while ProjectTag.objects.filter(
+                owner=user, name=f"Tag {n}", is_deleted=False
+            ).exists():
+                n += 1
+            tag_name = f"Tag {n}"
 
-        if tag_name:
-            tag = ProjectTag.objects.create(name=tag_name, owner=user)
-            data["is_ok"] = True
-            data["tag"] = {"id": tag.id, "name": tag.name}
+        if ProjectTag.objects.filter(
+            owner=user, name=tag_name, is_deleted=False
+        ).exists():
+            data["error"] = f"Tag '{tag_name}' already exists"
+            return JsonResponse(data)
+
+        try:
+            with transaction.atomic():
+                tag = ProjectTag.objects.create(
+                    name=tag_name, owner=user, description=description
+                )
+        except IntegrityError:
+            data["error"] = f"Tag '{tag_name}' already exists"
+            return JsonResponse(data)
+
+        data["is_ok"] = True
+        data["tag"] = {
+            "id": tag.id,
+            "name": tag.name,
+            "description": tag.description,
+        }
 
         return JsonResponse(data)
 
@@ -1861,7 +1900,10 @@ def create_user_project_tag(request):
 @csrf_protect
 def possible_project_tags(request):
     """
-    tags not yet assigned to this project"""
+    intent: List active tags owned by the user that are not yet assigned to an owned project.
+    constraints: Requires XMLHttpRequest; project must belong to the requesting user.
+    side-effects: none (read-only).
+    """
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         data = {"is_ok": False, "tags": []}
         user = request.user
@@ -1873,7 +1915,9 @@ def possible_project_tags(request):
             possible_tags = ProjectTag.objects.filter(owner=user, is_deleted=False).exclude(id__in=assigned_tags)
 
             for tag in possible_tags:
-                data["tags"].append({"id": tag.id, "name": tag.name})
+                data["tags"].append(
+                    {"id": tag.id, "name": tag.name, "description": tag.description}
+                )
 
             data["is_ok"] = True
         return JsonResponse(data)
@@ -1881,7 +1925,9 @@ def possible_project_tags(request):
 @csrf_protect
 def assign_tag_to_project(request):
     """
-    Assign a tag to a project for the current user
+    intent: Idempotently assign an active tag to an owned project.
+    constraints: Requires XMLHttpRequest; project and active tag must belong to the requesting user.
+    side-effects: Inserts a ProjectTagAssignment only if the (tag, project) pair is absent.
     """
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         data = {"is_ok": False}
@@ -1894,7 +1940,7 @@ def assign_tag_to_project(request):
         tag = ProjectTag.objects.filter(id=tag_id, owner=user, is_deleted=False).first()
 
         if project and tag:
-            ProjectTagAssignment.objects.create(tag=tag, project=project)
+            ProjectTagAssignment.objects.get_or_create(tag=tag, project=project)
             data["is_ok"] = True
 
         return JsonResponse(data)
@@ -1918,6 +1964,52 @@ def remove_tag_from_project(request):
             ProjectTagAssignment.objects.filter(tag=tag, project=project).delete()
             data["is_ok"] = True
 
+    return JsonResponse(data)
+
+#########################################################################
+################### TELEVIR TAXON DASHBOARD #############################
+#########################################################################
+
+@login_required
+@csrf_protect
+def search_taxon_dashboard(request):
+    """
+    intent: Search report descriptions in the user's projects and return selectable taxa without calculating stats.
+    constraints: Requires XMLHttpRequest; query parameter q is trimmed; results are scoped to the user's active projects/samples.
+    side-effects: none (read-only).
+    """
+    data = {"is_ok": False, "matches": []}
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        query = (request.GET.get("q") or "").strip()
+        try:
+            data["matches"] = search_taxa_by_description(request.user, query)
+            data["is_ok"] = True
+        except Exception as e:
+            print(e)
+            data["error"] = "Could not search report descriptions."
+    return JsonResponse(data)
+
+
+@login_required
+@csrf_protect
+def get_taxon_dashboard(request):
+    """
+    intent: Calculate project, sample and historical-hit statistics for a selected taxon.
+    constraints: Requires XMLHttpRequest and a non-empty taxid; data is scoped to the requesting user's active projects/samples.
+    side-effects: none (read-only).
+    """
+    data = {"is_ok": False}
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        taxid = (request.GET.get("taxid") or "").strip()
+        if not taxid:
+            data["error"] = "A taxon id is required."
+            return JsonResponse(data)
+        try:
+            data.update(build_taxon_dashboard(request.user, taxid))
+            data["is_ok"] = True
+        except Exception as e:
+            print(e)
+            data["error"] = "Could not load the taxon dashboard."
     return JsonResponse(data)
 
 #########################################################################

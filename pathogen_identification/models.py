@@ -188,8 +188,18 @@ class Projects(models.Model):
 
 class ProjectTag(models.Model):
     name = models.CharField(max_length=100, db_index=True, blank=False, null=False)
+    description = models.CharField(max_length=300, blank=True, default="")
     owner = models.ForeignKey(User, on_delete=models.CASCADE, blank=True, null=True)
     is_deleted = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "name"],
+                condition=models.Q(is_deleted=False),
+                name="unique_active_projecttag_owner_name",
+            )
+        ]
 
     def __str__(self):
         return self.name
@@ -198,6 +208,14 @@ class ProjectTagAssignment(models.Model):
     tag = models.ForeignKey(ProjectTag, on_delete=models.CASCADE)
     project = models.ForeignKey(Projects, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tag", "project"],
+                name="unique_projecttagassignment_tag_project",
+            )
+        ]
 
 
 class SoftwareTree(models.Model):

@@ -169,6 +169,16 @@ urlpatterns = [
         name="remove_user_project_tag",
     ),
     re_path(
+        r"taxon_dashboard/search",
+        PIajax_views.search_taxon_dashboard,
+        name="taxon_dashboard_search",
+    ),
+    re_path(
+        r"taxon_dashboard",
+        PIajax_views.get_taxon_dashboard,
+        name="taxon_dashboard",
+    ),
+    re_path(
         r"add_panels_to_project",
         PIajax_views.add_panels_to_project,
         name="add_panels_to_project",

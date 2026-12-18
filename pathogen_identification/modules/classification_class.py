@@ -15,7 +15,6 @@ from pathogen_identification.modules.object_classes import (RunCMD,
 from utils.utils import check_file_empty
 
 
-
 def read_sam_file(
     file: str, sep: str = "\t", columns_to_keep: list = None
 ) -> pd.DataFrame:
@@ -178,7 +177,11 @@ class Classifier_init(ABC):
         if check_file_empty(self.report_path):
             return pd.DataFrame(columns=["qseqid", "acc"])
         
-        return self._get_report_simple()
+        try:
+            return self._get_report_simple()
+        except Exception as e:
+            logging.error(f"Error reading report: {e}")
+            return pd.DataFrame(columns=["qseqid", "acc"])
 
     @abstractmethod
     def _get_report_simple(self) -> pd.DataFrame:
@@ -239,7 +242,7 @@ class run_kaiju(Classifier_init):
     def _get_report_simple(self) -> pd.DataFrame:
 
         return pd.read_csv(
-            self.report_path, sep="\t", header=None, usecols=[1, 2], comment="@"
+            self.report_path, sep="\t", header=None, usecols=[1, 2], comment="@", quoting=csv.QUOTE_NONE,
         ).rename(columns={1: "qseqid", 2: "taxid"})
 
 
@@ -325,7 +328,7 @@ class run_FastViromeExplorer(Classifier_init):
         """
 
         return pd.read_csv(
-            self.report_path, sep="\t", header=None, usecols=[0, 2], comment="@"
+            self.report_path, sep="\t", header=None, usecols=[0, 2], comment="@", quoting=csv.QUOTE_NONE,
         ).rename(columns={0: "qseqid", 2: "acc"})
 
 
@@ -1064,7 +1067,7 @@ class run_deSamba(Classifier_init):
             return pd.DataFrame(columns=["qseqid", "acc"])
 
         report = pd.read_csv(
-            self.report_path, sep="\t", header=None, usecols=[0, 2, 4, 8], comment="@"
+            self.report_path, sep="\t", header=None, usecols=[0, 2, 4, 8], comment="@", quoting=csv.QUOTE_NONE,
         ).rename(columns={0: "qseqid", 2: "acc", 4: "qual", 8: "length"})
         report = report[report.acc != "*"][["qseqid", "acc"]]
 
@@ -1404,7 +1407,7 @@ class run_minimap2_illumina(Classifier_init):
             return pd.DataFrame(columns=["qseqid", "acc"])
 
         report = pd.read_csv(
-            self.report_path, sep="\t", header=None, usecols=[0, 2], comment="@"
+            self.report_path, sep="\t", header=None, usecols=[0, 2], comment="@", quoting=csv.QUOTE_NONE,
         ).rename(columns={0: "qseqid", 2: "acc"})
 
         report = report[report["acc"] != "*"]
@@ -1472,7 +1475,7 @@ class run_bowtie2(Classifier_init):
             return pd.DataFrame(columns=["qseqid", "acc"])
 
         return pd.read_csv(
-            self.report_path, sep="\t", header=None, usecols=[0, 2], comment="@"
+            self.report_path, sep="\t", header=None, usecols=[0, 2], comment="@", quoting=csv.QUOTE_NONE,
         ).rename(columns={2: "acc", 0: "qseqid"})
 
 
@@ -1695,7 +1698,7 @@ class run_bowtie2_ONT(Classifier_init):
             return pd.DataFrame(columns=["qseqid", "acc"])
 
         report = pd.read_csv(
-            self.report_path, sep="\t", header=None, usecols=[0, 2], comment="@"
+            self.report_path, sep="\t", header=None, usecols=[0, 2], comment="@", quoting=csv.QUOTE_NONE,
         ).rename(columns={1: "acc", 0: "qseqid"})
 
         report = report[report["acc"] != "*"]

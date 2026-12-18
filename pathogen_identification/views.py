@@ -1163,7 +1163,7 @@ class TelefluExcizedMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.
             ("TELEVIR Projects", reverse("PIprojects_main")),
             (
                 self.kwargs["project_name"],
-                reverse("teleflu_project", args=[self.kwargs["pk"]]),
+                reverse("PIproject_samples", kwargs={"pk": self.kwargs["project_index"]}),
             ),
             (
                 self.kwargs["teleflu_project_name"],
@@ -1180,7 +1180,7 @@ class TelefluExcizedMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.
 
         teleflu_mapping_pk = int(self.kwargs["pk"])
         teleflu_mapping = TelefluMapping.objects.get(pk=teleflu_mapping_pk)
-        project_name = teleflu_mapping.teleflu_project.name
+        project_name = teleflu_mapping.teleflu_project.televir_project.name
         self.kwargs["project_name"] = project_name
         self.kwargs["project_index"] = (
             teleflu_mapping.teleflu_project.televir_project.pk
@@ -1284,7 +1284,7 @@ class TelefluMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Templat
             ("TELEVIR Projects", reverse("PIprojects_main")),
             (
                 self.kwargs["project_name"],
-                reverse("teleflu_project", args=[self.kwargs["pk"]]),
+                reverse("PIproject_samples", kwargs={"pk": self.kwargs["project_index"]}),
             ),
             (
                 self.kwargs["teleflu_project_name"],
@@ -1301,7 +1301,7 @@ class TelefluMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Templat
 
         teleflu_mapping_pk = int(self.kwargs["pk"])
         teleflu_mapping = TelefluMapping.objects.get(pk=teleflu_mapping_pk)
-        project_name = teleflu_mapping.teleflu_project.name
+        project_name = teleflu_mapping.teleflu_project.televir_project.name
         self.kwargs["project_name"] = project_name
         self.kwargs["project_index"] = (
             teleflu_mapping.teleflu_project.televir_project.pk

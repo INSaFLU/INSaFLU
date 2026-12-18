@@ -3,8 +3,8 @@ from django.core.management.base import BaseCommand
 
 from managing_files.models import ProcessControler
 from pathogen_identification.models import TelefluMapping, TeleFluProject
-from pathogen_identification.utilities.reference_utils import \
-    create_televir_igv_report
+from pathogen_identification.utilities.reference_utils import (
+    create_teleflu_igv_report, create_televir_excized_igv_report)
 from utils.process_SGE import ProcessSched
 
 
@@ -75,7 +75,12 @@ class Command(BaseCommand):
 
         # UTILITIES
         try:
-            create_televir_igv_report(
+            #create_teleflu_igv_report(
+            #    teleflu_project_pk=teleflu_project.pk,
+            #    leaf_pk=teleflu_mapping.leaf.pk,
+            #)
+
+            create_televir_excized_igv_report(
                 teleflu_project_pk=teleflu_project.pk,
                 leaf_pk=teleflu_mapping.leaf.pk,
             )

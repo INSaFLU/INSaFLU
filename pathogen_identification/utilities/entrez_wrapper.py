@@ -1,5 +1,7 @@
 import http.client
 import os
+import subprocess
+import time
 import urllib.error
 from abc import ABC, abstractmethod
 from typing import List, Dict, TYPE_CHECKING
@@ -14,6 +16,24 @@ if TYPE_CHECKING:
 
 def split_query(query: List[str], chunksize: int) -> List[List[str]]:
     return [query[i : i + chunksize] for i in range(0, len(query), chunksize)]
+
+
+def esummary_value(value):
+    if isinstance(value, (list, tuple)):
+        return esummary_value(value[-1]) if value else ""
+    if isinstance(value, int):
+        return str(int(value))
+    return str(value) if value is not None else ""
+
+
+def esummary_records(record):
+    if isinstance(record, dict):
+        document_set = record.get("DocumentSummarySet", record)
+        if isinstance(document_set, dict):
+            return document_set.get("DocumentSummary", [])
+        return document_set
+    return record if isinstance(record, list) else []
+
 
 @dataclass
 class LineageNode:
@@ -279,27 +299,56 @@ class BiopyFetchTaxidDescription(BiopythonEntrezWrapper):
 
 
 class BiopyFetchAccessionDescription(BiopythonEntrezWrapper):
-    def __init__(self, output_path: str, chuncksize: int = 400):
+    def __init__(self, output_path: str, chuncksize: int = 400, db: str = "nuccore"):
         super().__init__(output_path, chuncksize=chuncksize)
-        self.output_column_names = ["acc", "description"]
+        self.output_column_names = ["taxid", "accession", "description"]
+        self.db = db
 
     def run_query(self, query: List[str]) -> None:
         chunks = split_query(query, self.chuncksize)
-
         report = []
+        failures = []
 
         for chunk in chunks:
-            chunk = [str(i).split(".")[0] for i in chunk]
-            handle = Entrez.efetch(db="Taxonomy", id=",".join(chunk), retmode="xml")
-            record = Entrez.read(handle)
+            records = None
+            for attempt in range(3):
+                try:
+                    handle = Entrez.esummary(
+                        db=self.db,
+                        id=",".join(chunk),
+                        retmode="xml",
+                    )
+                    try:
+                        parsed = Entrez.read(handle)
+                    finally:
+                        handle.close()
+                    records = esummary_records(parsed)
+                    break
+                except Exception as exc:
+                    if attempt == 2:
+                        failures.append(f"{','.join(chunk)}: {exc}")
+                    else:
+                        time.sleep(2**attempt)
 
-            records = [
-                [record["AccessionVersion"], record["Title"]] for record in record
-            ]
-            report.extend(records)
+            if records is None:
+                continue
+
+            for record in records:
+                if not isinstance(record, dict):
+                    continue
+                accession = esummary_value(record.get("AccessionVersion"))
+                if not accession:
+                    continue
+                taxid = esummary_value(record.get("TaxId")) or None
+                description = esummary_value(record.get("Title")) or None
+                report.append([taxid, accession, description])
+
+        if failures:
+            raise RuntimeError(
+                "Entrez esummary failed for chunks: " + "; ".join(failures)
+            )
 
         df = pd.DataFrame(report, columns=self.output_column_names)
-
         df.to_csv(self.output_path, sep="\t", index=False)
 
 
@@ -308,14 +357,14 @@ class BiopythonEntrezQueryFactory:
         self.output_path = output_path
         self.chuncksize = chuncksize
 
-    def get_query(self, name: str) -> BiopythonEntrezWrapper:
+    def get_query(self, name: str, db: str = "nuccore") -> BiopythonEntrezWrapper:
         if name == "fetch_taxid_description":
             return BiopyFetchTaxidDescription(
                 self.output_path, chuncksize=self.chuncksize
             )
         elif name == "fetch_accession_description":
             return BiopyFetchAccessionDescription(
-                self.output_path, chuncksize=self.chuncksize
+                self.output_path, chuncksize=self.chuncksize, db=db
             )
         else:
             raise ValueError("Invalid query name")
@@ -351,20 +400,26 @@ class EntrezWrapper:
         )
         self.biopy_query = self.biopy_query_factory.get_query(query_type)
 
-    def run_entrez_query(self, query_list: List[str]) -> pd.DataFrame:
-        output = pd.DataFrame()
-        try:
-            # self.biopy_query.run_query(query_list)
+    def run_entrez_query(
+        self, query_list: List[str], db: str = "nuccore"
+    ) -> pd.DataFrame:
+        if self.bin_query.name == "fetch_accession_description":
+            self.biopy_query.db = db
+            self.bin_query.db = db
+            try:
+                self.biopy_query.run_query(query_list)
+            except Exception:
+                self.run_queries_binaries(query_list)
+        else:
             self.run_queries_binaries(query_list)
-            output = self.read_output()
 
-        except (
-            urllib.error.URLError,
-            http.client.RemoteDisconnected,
-            http.client.IncompleteRead,
-        ):
-            self.run_queries_binaries(query_list)
-            output = self.read_output()
+        output = self.read_output()
+
+        if query_list and output.empty:
+            raise RuntimeError(
+                "Entrez returned no descriptions for "
+                f"{len(query_list)} queried identifiers"
+            )
 
         return output
 
@@ -448,19 +503,25 @@ class EntrezWrapper:
 
         for cmd in cmds:
             print(cmd)
-            os.system(cmd)
+            completed = subprocess.run(
+                ["bash", "-o", "pipefail", "-c", cmd],
+                capture_output=True,
+                text=True,
+            )
+            if completed.returncode != 0:
+                raise RuntimeError(
+                    f"Entrez binary query failed with exit code {completed.returncode}: "
+                    f"{completed.stderr.strip()}"
+                )
 
         output_path = os.path.join(self.outdir, self.outfile)
 
-        import traceback
         try:
             df = self.bin_query.read_output(output_path)
-            df.columns = self.bin_query.output_columns
-
         except pd.errors.EmptyDataError:
-            traceback.print_exc()
             df = pd.DataFrame(columns=self.bin_query.output_columns)
 
+        df.columns = self.bin_query.output_columns
         df.to_csv(self.output_path, sep="\t", index=False)
 
     # NEW METHODS FOR LINEAGE & NAME RESOLUTION

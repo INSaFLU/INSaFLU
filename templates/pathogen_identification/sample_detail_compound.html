@@ -82,22 +82,37 @@
 
     /* title / description */
 
-    .species-title { display: flex; text-align: left; flex-direction: column; }
+    .species-title { display: flex; text-align: left; flex-direction: column; flex: 1 1 auto; min-width: 0; }
 
     .species-title h3 { margin: 0; }
     .species-title p { margin: 0; }
 
     /* larger, non-floating private reads */
     .species-meta {
-        white-space: nowrap;
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 8px;
         font-size: 1.05rem; /* slightly larger */
-        margin-left: 12px;
     }
     .species-meta .badge {
         font-size: 1rem;
         padding: 6px 10px;
         line-height: 1;
         display: inline-block;
+    }
+    .species-meta .windows-covered {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border: 1px solid #d6e4f0;
+        border-radius: 10px;
+        background: #fff;
+        font-size: 1rem;
+        line-height: 1;
     }
 
     /* keep existing visual treatment */
@@ -169,7 +184,7 @@
 
     /* keep previous extra-column handling */
     .extra-column { display: table-cell; }
-    .show-extra-columns .extra-column { display: none; }
+    .show-extra-columns .extra-column { display: table-cell; }
 
 
     #report_table {
@@ -207,7 +222,7 @@
     .slider-container {
         position: fixed;
         top: 30px; /* Adjust based on the top space */
-        right: 320px; /* Adjust based on the default width */
+        right: 500px; /* Adjust based on the default width */
         z-index: 1001; /* Ensure it appears above other content */
     }
 
@@ -223,13 +238,6 @@
         margin-top: 10px;
     }
 
-    .extra-column {
-    display: table-cell;
-    }
-
-    .show-extra-columns .extra-column {
-        display: none;
-    }
 
     .group-spacer td {
         height: 4px;
@@ -306,6 +314,7 @@
 
 {% if owner %}
 
+<div class="compound-page-layout{% if sort_performed %} compound-page-with-rail rail-collapsed{% endif %}">
 <div id="accordion1" role="tablist" aria-multiselectable="true">
     <div class="card">
         <div class="card">
@@ -392,72 +401,18 @@
                     </div>  
                     {% endif %}
                     <div class="float-right overlap-button">
-                        <button id="toggle-extra-columns" class="btn btn-primary">Show Extra Columns</button>
+                        <button id="toggle-extra-columns" class="btn btn-primary">Hide Extra Columns</button>
                     
                     </div >
                 </div>
             </div>
         </div>
-        {% if sort_performed %}
-        <div id="summary" class="collapsible">
-            <div class="card-block collapsible-summary">
-                <button id="close-summary" class="btn btn-secondary">Close</button>
-                <div style="padding: 20px; padding-bottom: 0px; padding-top: 50px">
-                    <div class="row">
-                        <div class="col-sm">
-                            <p> 
-                            <p> 
-                                Shared read analysis recovered <strong>{{ groups_count }} groups of references</strong>.
-                            </p> 
-                        </div>
-                    </div>
-                </div>
-                {% if clade_heatmap_json_exists %}
-                <div style="padding: 20px; padding-top: 0px">
-                    <div class="row">
-                        <div class="col-sm">
-                            <p> 
-                                The shared heatmap displays the proportion of reads of one group (column) that are shared with another group (row).
-                                Groups are sorted by maximum coverage. If the heatmap is not visible, please re-run sorting for this sample. 
-                            </p>
-                        </div>
-                    </div>
-                </div>
-                <div id="clade-heatmap" class="plot-container">
-                </div>
-                <script>
-                    createHeatmapClades('{{ clade_heatmap_json|safe }}', "clade-heatmap");
-                </script>
-                {% if overlap_heatmap_available %} 
-                <div id="plot" class="plot-container">
-                    <img src={{overlap_heatmap_path}} alt="Image">
-                </div>
-                {% endif %}
-                {% endif %}
-                <div style="padding: 20px">
-                    <div class="row">
-                        <div class="col-sm">
-                            <p> 
-                                <i class="fa fa-exclamation-circle"></i> <strong>
-                                    We recommend manual inspection of the results
-                                    using the within-group <strong>Read Overlap</strong> heatmaps. 
-                                    Group sorting aims at identifying cross-hits and false positives. While robust, this method may mask similar true positive hits. </strong>
-                            </p>
-                            <p>
-                                <i class="fa fa-exclamation-circle"></i> <strong>
-                                This sorting algorithm is taxonomy-blind. Groups are constructed according to a minimum shared mapped read threshold of <strong>{{ min_shared_reads }} % </strong> between remapped hits. </strong>
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        {% endif %}
-
+        <div class="compound-report-layout">
+            <div class="compound-report-main">
         <div id="collapseReport" class="collapse show" role="tabpanel" aria-labelledby="headingReport">
             <div class="card-block">
                 <div id="table-wrapper" style="padding: 2px; overflow-x:auto;">    
-                    <table class="table" width="100%" id="report_table">
+                    <table class="table show-extra-columns" width="100%" id="report_table">
                     <thead>
                         <tr class="header">
                             <th class="description-column">Description</th>
@@ -488,30 +443,42 @@
                     </thead>
                     <tbody>
                     {%for species_bundle in report_list%}
-                        <tr class="species-section collapsed" data-species="{{ species_bundle.species.taxid }}">
+                        <tr class="species-section collapsed compound-species-row" data-species="{{ species_bundle.species.taxid }}">
                             <td colspan="100%">
                                 <div class="species-header d-flex">
                                     <!-- species-level collapse/expand toggle (start collapsed) -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary species-toggle-btn" aria-expanded="false" title="Expand species">
-                                        <i class="fa fa-chevron-up" aria-hidden="true"></i>
+                                        <i class="fa fa-chevron-down" aria-hidden="true"></i>
                                     </button>
                                     <div class="species-title">
                                         <h3 class="mb-0">Species: {{ species_bundle.species.name }}</h3>
                                         {% if species_bundle.species.taxid is not None %}
                                         <p class="mb-0 text-muted small">taxID: {{ species_bundle.species.taxid }}</p>
                                         {% endif %}
-                                        {% if species_bundle.total_private_counts %}
-                                            <span class="badge badge-primary">
-                                                Private reads: {{ species_bundle.total_private_counts|default:"0" }}
-                                            </span>
-                                        {% endif %}
                                     </div>
                                     <div class="species-meta">
+                                        <span class="badge badge-primary">
+                                            Private reads: {{ species_bundle.total_private_counts|default:"0" }} ({{ species_bundle.total_private_percent }}%)
+                                        </span>
                                         <span class="badge badge-info">
                                             Groups: {{ species_bundle.report_groups|length }}
                                         </span>
-                                        <span class="badge badge-info">
-                                            Total private reads: {{ species_bundle.total_private_counts|default:"0" }}
+                                        {% if species_bundle.windows_covered %}
+                                        <span class="windows-covered" title="Windows covered: {{ species_bundle.windows_covered }}">
+                                            <span>Windows {{ species_bundle.windows_covered }} ({{ species_bundle.windows_covered_percent }}%)</span>
+                                            <div class="progress" style="height:8px;width:100px;">
+                                                <div class="progress-bar {{ species_bundle.windows_covered_class }}" role="progressbar" style="width: {{ species_bundle.windows_covered_percent|default:0 }}%" aria-valuenow="{{ species_bundle.windows_covered_percent|default:0 }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                            </div>
+                                        </span>
+                                        {% endif %}
+                                        <span class="badge {% if species_bundle.mapped_reads %}badge-success{% else %}badge-secondary{% endif %}" title="Reads mapped">
+                                            <i class="fa {% if species_bundle.mapped_reads %}fa-check{% else %}fa-times{% endif %}" aria-hidden="true"></i> reads
+                                        </span>
+                                        <span class="badge {% if species_bundle.mapped_contigs %}badge-success{% else %}badge-secondary{% endif %}" title="Contigs mapped">
+                                            <i class="fa {% if species_bundle.mapped_contigs %}fa-check{% else %}fa-times{% endif %}" aria-hidden="true"></i> contigs
+                                        </span>
+                                        <span class="badge badge-info" title="Workflows identified in">
+                                            <i class="fa fa-sitemap" aria-hidden="true"></i> {{ species_bundle.workflow_count }} workflows
                                         </span>
                                         {% if species_bundle.taxon_heatmap_json %}
                                         <span class="badge badge-info">
@@ -544,8 +511,8 @@
                         </tr>
                         {% endif %}
                         {% for final_report, group_reports in species_bundle.report_groups.items %}
-                            <tbody class="group-wrapper" display="none;" group-name="{{final_report.name}}" data-species="{{ species_bundle.species.taxid }}">
-                            <tr>
+                            <tbody class="group-wrapper compound-group-card" display="none;" group-name="{{final_report.name}}" data-species="{{ species_bundle.species.taxid }}">
+                            <tr class="compound-group-info">
                                 <td colspan="100%">
                                     <div class="custom-section-container">
                                         <div style="font-weight: bold; color: #1976d2; margin-right: 12px;">
@@ -589,7 +556,7 @@
                                             Group size {{group_reports|length}}
                                         </div>
                                         <div class="custom-section">
-                                            <a href="#" id="showButton" class="custom-link">Read Overlap</a>
+                                            <a href="#" id="showButton" class="custom-link" data-heatmap-group="{{final_report.name}}"{% if final_report.overlap_heatmap_json_str %} data-heatmap-json="{{ final_report.overlap_heatmap_json_str|escape }}"{% endif %}>Read Overlap</a>
                                         </div>
                                     </div>
                                 </td>
@@ -617,7 +584,7 @@
                             {% endif %}
                             {% for value in group_reports %}
                             <tr class="parent {{value.row_class_name}}"  style="display: {{value.display}}" id="row_{{value.accid}}" group-name="{{final_report.name}}" first="{{value.first_in_group}}" accid>
-                                <td data-title="Description" style="text-align: left; padding: 8px 12px;">
+                                <td data-title="Description" title="Description" style="text-align: left; padding: 8px 12px;">
                                     <div style="padding-left: 28px; padding-top:4px; padding-bottom:4px;">
                                         {% if value.first_in_group %}
                                             {% if final_report.has_multiple %}
@@ -629,43 +596,43 @@
                                         <a href="#" id="plot_show" style="display: inline-block; padding: 4px 6px;">{{value.description}}</a>
                                     </div>
                                 </td>                         
-                                <td data-title="Taxid">{{value.taxid}}</td>
-                                <td data-title="accID">
+                                <td data-title="Taxid" title="Taxid">{{value.taxid}}</td>
+                                <td data-title="accID" title="accID">
                                     <a href={{value.accid|link_ncbi}}>{{value.accid}}</a>
                                 </td>
-                                <td data-title="Support" {% if value.found_in_str == "M" %} class="map-only-cell" {% endif %} >{{value.found_in_str |safe}}</td>                                
-                                <td data-title="Cov" style="{% depth_color value.coverage max_coverage %}" class = "extra-column">
+                                <td data-title="Support" title="Support" {% if value.found_in_str == "M" %} class="map-only-cell" {% endif %} >{{value.found_in_str |safe}}</td>                                
+                                <td data-title="Cov" title="Cov" style="{% depth_color value.coverage max_coverage %}" class = "extra-column">
                                     {{value.coverage|round}}</td>
-                                <td data-title="Depth" style="{% depth_color value.depth value.run_detail.max_depth %}" class = "extra-column">
+                                <td data-title="Depth" title="Depth" style="{% depth_color value.depth value.run_detail.max_depth %}" class = "extra-column">
                                     {{value.depth|round}}</td>
-                                <td data-title="DepthC" style="{% depth_color value.depthR value.run_detail.max_depthR %}" class="extra-column">
+                                <td data-title="DepthC" title="DepthC" style="{% depth_color value.depthR value.run_detail.max_depthR %}" class="extra-column">
                                     {{value.depthR|round}}</td>
-                                <td data-title="Mapped reads" style="{% depth_color value.mapped_reads value.run_detail.max_mapped %}" class = "extra-column">
+                                <td data-title="Mapped reads" title="Mapped reads" style="{% depth_color value.mapped_reads value.run_detail.max_mapped %}" class = "extra-column">
                                     {{value.mapped_reads|round}}</td>
-                                <td data-title="start prop" style="{% depth_color value.ref_proportion value.run_detail.max_prop %}" class = "extra-column">
+                                <td data-title="start prop" title="start prop" style="{% depth_color value.ref_proportion value.run_detail.max_prop %}" class = "extra-column">
                                     {{value.ref_proportion|round_to_int}}</td>
-                                <td data-title="mapped_prop" style="{% depth_color value.mapped_proportion value.run_detail.max_prop %}" class = "extra-column">
+                                <td data-title="mapped_prop" title="mapped_prop" style="{% depth_color value.mapped_proportion value.run_detail.max_prop %}" class = "extra-column">
                                     {{value.mapped_proportion|round_to_int}}</td>
-                                <td data-title="Gaps" style="{% depth_color value.ngaps value.run_detail.max_gaps %}" class="extra-column">
+                                <td data-title="Gaps" title="Gaps" style="{% depth_color value.ngaps value.run_detail.max_gaps %}" class="extra-column">
                                     {{value.ngaps}}</td>
-                                <td data-title="Windows Covered" style="{% depth_color_windows value.windows_covered max_windows_covered %}" class = "extra-column">
+                                <td data-title="Windows Covered" title="Windows Covered" style="{% depth_color_windows value.windows_covered max_windows_covered %}" class = "extra-column">
                                     {% windows_safe value.windows_covered %}</td>
                                 {% if private_reads_available %}
-                                <td data-title="Private reads" style="{% depth_color value.private_reads final_report.max_private_reads %}" class = "extra-column">
+                                <td data-title="Private reads" title="Private reads" style="{% depth_color value.private_reads final_report.max_private_reads %}" class = "extra-column">
                                     {{value.private_reads}}</td>
                                 {% endif %}
                                 {% if error_rate_available %}
-                                <td data-title="Error rate" style="{% depth_color_error value.error_rate max_error_rate %}" class = "extra-column">
+                                <td data-title="Error rate" title="Error rate" style="{% depth_color_error value.error_rate max_error_rate %}" class = "extra-column">
                                     {{value.error_rate}}</td>
                                 {% endif %}
-                                <td data-title="class. success" style="{% success_count_color value.classification_success %}" class = "extra-column">
+                                <td data-title="class. success" title="class. success" style="{% success_count_color value.classification_success %}" class = "extra-column">
                                     {{value.classification_success}}</td>
-                                <td data-title="mapping success" style="{% success_count_color value.mapping_success %}" class = "extra-column">
+                                <td data-title="mapping success" title="mapping success" style="{% success_count_color value.mapping_success %}" class = "extra-column">
                                     {{value.mapping_success}}</td>
-                                <td data-title="Warning" class = "extra-column" style="{% flag_false_positive_color value.depth value.depthR value.coverage value.mapped_reads value.windows_covered project_index %}">
+                                <td data-title="Warning" title="Warning" class = "extra-column" style="{% flag_false_positive_color value.depth value.depthR value.coverage value.mapped_reads value.windows_covered project_index %}">
                                     {% flag_false_positive value.depth value.depthR value.coverage value.mapped_reads value.windows_covered project_index %}</td>
                                 {% if in_control %}
-                                <td data-title="Control" style="{% flag_control_color value.control_flag %}" class = "extra-column">
+                                <td data-title="Control" title="Control" style="{% flag_control_color value.control_flag %}" class = "extra-column">
                                     {{ value.control_flag_str }}</td>
                                 {% endif %}
                             </tr>
@@ -846,7 +813,59 @@
                 </div>
             </div>
         </div>
+            </div>
+            {% if sort_performed %}
+            <aside id="summary" class="compound-heatmap-rail rail-hidden" aria-label="Read overlap summary">
+                <div class="rail-resize-handle" title="Drag to resize"></div>
+                <div class="rail-heading">
+                    <h6>Read overlap</h6>
+                    <button id="close-summary" class="btn btn-secondary btn-sm">Close</button>
+                </div>
+                <div class="rail-section">
+                    <p>Shared read analysis recovered <strong>{{ groups_count }} groups of references</strong>.</p>
+                </div>
+                {% if clade_heatmap_json_exists %}
+                <div class="rail-section">
+                    <p class="small text-muted">
+                        The shared heatmap displays the proportion of reads of one group (column) that are shared with another group (row).
+                        Groups are sorted by maximum coverage. If the heatmap is not visible, please re-run sorting for this sample.
+                    </p>
+                    <div id="clade-heatmap" class="plot-container">
+                    </div>
+                    <script>
+                        createHeatmapClades('{{ clade_heatmap_json|safe }}', "clade-heatmap");
+                    </script>
+                    {% if overlap_heatmap_available %}
+                    <div id="plot" class="plot-container">
+                        <img src={{overlap_heatmap_path}} alt="Image">
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+                <div class="rail-section" id="group-heatmap-panel">
+                    <h6 id="group-heatmap-title">Group read overlap</h6>
+                    <div id="group-heatmap" class="plot-container">
+                    </div>
+                    <p id="group-heatmap-placeholder" class="small text-muted">Select Read Overlap in a group to display its heatmap here.</p>
+                </div>
+                <div class="rail-section">
+                    <p>
+                        <i class="fa fa-exclamation-circle"></i> <strong>
+                            We recommend manual inspection of the results
+                            using the within-group <strong>Read Overlap</strong> heatmaps.
+                            Group sorting aims at identifying cross-hits and false positives. While robust, this method may mask similar true positive hits. </strong>
+                    </p>
+                    <p>
+                        <i class="fa fa-exclamation-circle"></i> <strong>
+                            This sorting algorithm is taxonomy-blind. Groups are constructed according to a minimum shared mapped read threshold of <strong>{{ min_shared_reads }} % </strong> between remapped hits. </strong>
+                    </p>
+                </div>
+            </aside>
+            {% endif %}
+        </div>
     </div>
+</div>
+
 </div>
 
 {% endif %}
@@ -856,7 +875,7 @@
 {% block js %}
 
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/2.0.2/jquery.min.js"></script>
-<script type="text/javascript" src="https://igv.org/web/release/2.3.3/dist/igv.min.js"></script>
+<script type="text/javascript" src="{% static 'vendor/igv/igv.min.js' %}"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/es5-shim/4.5.7/es5-shim.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/es6-shim/0.35.3/es6-shim.js"></script>
 <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
@@ -868,20 +887,208 @@
 
 <script>
 
+    var compoundPageLayout = document.querySelector('.compound-page-layout');
+    var compoundLayout = document.querySelector('.compound-report-layout');
+    var compoundRail = document.querySelector('.compound-heatmap-rail');
+
+    function railHeatmapWidth() {
+        if (compoundRail) {
+            var style = window.getComputedStyle(compoundRail);
+            var width = compoundRail.clientWidth
+                - parseFloat(style.paddingLeft || 0)
+                - parseFloat(style.paddingRight || 0);
+            if (width > 0) {
+                return width;
+            }
+        }
+        return 320;
+    }
+
+    function resizeRailHeatmaps() {
+        if (!window.Plotly) {
+            return;
+        }
+        ['clade-heatmap', 'group-heatmap'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el && el.data) {
+                Plotly.relayout(id, {'width': railHeatmapWidth()});
+            }
+        });
+    }
+
+    function setCompoundRailVisible(visible) {
+        if (!compoundLayout || !compoundRail) {
+            return;
+        }
+        if (compoundPageLayout) {
+            compoundPageLayout.classList.toggle('rail-collapsed', !visible);
+        }
+        compoundLayout.classList.toggle('rail-collapsed', !visible);
+        compoundRail.classList.toggle('rail-hidden', !visible);
+        var summaryToggle = document.getElementById('toggle-summary');
+        if (summaryToggle) {
+            summaryToggle.textContent = visible
+                ? 'Hide Read Overlap Summary'
+                : 'Read Overlap Summary';
+        }
+        if (visible) {
+            window.setTimeout(resizeRailHeatmaps, 50);
+        }
+    }
+
+    if (compoundRail) {
+        setCompoundRailVisible(!compoundRail.classList.contains('rail-hidden'));
+    }
+
+    var RAIL_WIDTH_KEY = 'compoundRailWidth';
+    var RAIL_MIN_WIDTH = 320;
+
+    function railMaxWidth() {
+        return Math.max(RAIL_MIN_WIDTH, window.innerWidth - 60);
+    }
+
+    function applyRailWidth(width) {
+        if (!compoundPageLayout) {
+            return width;
+        }
+        width = Math.max(RAIL_MIN_WIDTH, Math.min(railMaxWidth(), width));
+        compoundPageLayout.style.setProperty('--compound-rail-width', width + 'px');
+        return width;
+    }
+
+    function currentRailWidth() {
+        return compoundRail
+            ? compoundRail.getBoundingClientRect().width
+            : 500;
+    }
+
+    (function restoreRailWidth() {
+        try {
+            var stored = parseFloat(localStorage.getItem(RAIL_WIDTH_KEY));
+            if (!isNaN(stored) && window.innerWidth > 1200) {
+                applyRailWidth(stored);
+            }
+        } catch (e) {}
+    })();
+
+    (function initRailResize() {
+        var handle = compoundRail
+            ? compoundRail.querySelector('.rail-resize-handle')
+            : null;
+        if (!handle) {
+            return;
+        }
+
+        var startX = 0;
+        var startWidth = 0;
+        var dragging = false;
+        var frame = null;
+
+        function onMove(event) {
+            if (!dragging) {
+                return;
+            }
+            applyRailWidth(startWidth + (startX - event.clientX));
+            if (frame) {
+                return;
+            }
+            frame = window.requestAnimationFrame(function () {
+                frame = null;
+                resizeRailHeatmaps();
+            });
+        }
+
+        function onUp() {
+            if (!dragging) {
+                return;
+            }
+            dragging = false;
+            document.body.style.userSelect = '';
+            handle.classList.remove('dragging');
+            document.removeEventListener('pointermove', onMove);
+            document.removeEventListener('pointerup', onUp);
+            var finalWidth = applyRailWidth(currentRailWidth());
+            resizeRailHeatmaps();
+            try {
+                localStorage.setItem(RAIL_WIDTH_KEY, finalWidth);
+            } catch (e) {}
+        }
+
+        handle.addEventListener('pointerdown', function (event) {
+            if (window.innerWidth <= 1200) {
+                return;
+            }
+            event.preventDefault();
+            dragging = true;
+            startX = event.clientX;
+            startWidth = currentRailWidth();
+            document.body.style.userSelect = 'none';
+            handle.classList.add('dragging');
+            if (handle.setPointerCapture) {
+                try {
+                    handle.setPointerCapture(event.pointerId);
+                } catch (e) {}
+            }
+            document.addEventListener('pointermove', onMove);
+            document.addEventListener('pointerup', onUp);
+        });
+    })();
+
+    window.addEventListener('resize', function () {
+        if (window.innerWidth <= 1200 || !compoundPageLayout) {
+            return;
+        }
+        var stored = parseFloat(
+            window.getComputedStyle(compoundPageLayout)
+                .getPropertyValue('--compound-rail-width')
+        );
+        if (!isNaN(stored)) {
+            applyRailWidth(stored);
+        }
+    });
+
     if (document.getElementById('toggle-summary')) {
         document.getElementById('toggle-summary').addEventListener('click', function() {
-            var summaryDiv = document.querySelector('.collapsible-summary');
-            summaryDiv.classList.toggle('show');
+            if (!compoundRail) {
+                return;
+            }
+            setCompoundRailVisible(compoundRail.classList.contains('rail-hidden'));
         });
-    
     }
 
     if (document.getElementById('close-summary')) {
         document.getElementById('close-summary').addEventListener('click', function() {
-            var summaryDiv = document.querySelector('.collapsible-summary');
-            summaryDiv.classList.remove('show');
+            setCompoundRailVisible(false);
         });
     }
+
+    document.addEventListener('click', function (event) {
+        var link = event.target.closest('#showButton[data-heatmap-json]');
+        if (!link) {
+            return;
+        }
+        var heatmapJson = link.getAttribute('data-heatmap-json');
+        var heatmapDiv = document.getElementById('group-heatmap');
+        if (!heatmapJson || heatmapJson === 'None' || !heatmapDiv) {
+            return;
+        }
+        setCompoundRailVisible(true);
+        var title = document.getElementById('group-heatmap-title');
+        var placeholder = document.getElementById('group-heatmap-placeholder');
+        if (title) {
+            title.textContent = 'Group overlap: ' + (link.getAttribute('data-heatmap-group') || '');
+        }
+        if (placeholder) {
+            placeholder.style.display = 'none';
+        }
+        if (window.Plotly) {
+            Plotly.purge('group-heatmap');
+        }
+        createHeatmap(heatmapJson, 'group-heatmap');
+        if (window.Plotly) {
+            Plotly.relayout('group-heatmap', {'width': railHeatmapWidth()});
+        }
+    });
 
     var buttons = document.querySelectorAll('.showSecondaryRows, .showSecondaryRows i');
     for (var b = 0; b < buttons.length; b++) {
@@ -889,35 +1096,51 @@
             event.stopPropagation();
             var button = event.target.closest('.showSecondaryRows');
             var groupName = button.getAttribute('group-name');
+            if (!groupName) { return; }
+
             var allRows = document.querySelectorAll('.secondary-row[group-name="' + groupName + '"]');
             var icon = button.querySelector('.toggle-icon');
-            
+
+            var expand = false;
             for (var i = 0; i < allRows.length; i++) {
-                if (allRows[i].classList.contains('parent')) {
-                    if (allRows[i].style.display === 'none') {
-                        allRows[i].style.display = 'table-row';
-                        icon.classList.remove('fa-toggle-off');
-                        icon.classList.add('fa-toggle-on');
-                    } else {
-
-                        inner_row= nextTr(allRows[i]);
-                        if ($(inner_row).hasClass("active")) {
-                            $(inner_row).toggleClass("active");
-                        }       
-
-                        allRows[i].style.display = 'none';
-                        icon.classList.remove('fa-toggle-on');
-                        icon.classList.add('fa-toggle-off');
-             
-                    }
+                if (allRows[i].classList.contains('parent') && allRows[i].style.display === 'none') {
+                    expand = true;
+                    break;
                 }
+            }
+
+            for (var j = 0; j < allRows.length; j++) {
+                if (!allRows[j].classList.contains('parent')) { continue; }
+                if (expand) {
+                    allRows[j].style.display = 'table-row';
+                } else {
+                    var innerRow = nextTr(allRows[j]);
+                    if ($(innerRow).hasClass('active')) {
+                        $(innerRow).removeClass('active');
+                    }
+                    allRows[j].style.display = 'none';
+                }
+            }
+
+            if (icon) {
+                icon.classList.remove('fa-toggle-off', 'fa-toggle-on');
+                icon.classList.add(expand ? 'fa-toggle-on' : 'fa-toggle-off');
             }
         });
     }
-    document.getElementById('toggle-extra-columns').addEventListener('click', function() {
-        var table = document.getElementById('report_table');
-        table.classList.toggle('show-extra-columns');
-    });
+    var extraColumnsButton = document.getElementById('toggle-extra-columns');
+    if (extraColumnsButton) {
+        extraColumnsButton.addEventListener('click', function() {
+            var table = document.getElementById('report_table');
+            if (!table) {
+                return;
+            }
+            table.classList.toggle('show-extra-columns');
+            extraColumnsButton.textContent = table.classList.contains('show-extra-columns')
+                ? 'Hide Extra Columns'
+                : 'Show Extra Columns';
+        });
+    }
 
 
     document.addEventListener("DOMContentLoaded", function () {
@@ -932,20 +1155,46 @@
                 const expanded = btn.getAttribute("aria-expanded") === "true";
                 const newExpanded = !expanded;
 
-                let tbody = document.querySelector(
+                const wrappers = document.querySelectorAll(
                     `.group-wrapper[data-species="${speciesId}"]`
                 );
 
-                document
-                    .querySelectorAll(
-                        `.group-wrapper[data-species="${speciesId}"]`
-                    )
-                    .forEach(function (tbody) {
+                wrappers.forEach(function (wrapper) {
 
-                        tbody.style.display = newExpanded
-                            ? "table-row-group"
-                            : "none";
-                    });
+                    wrapper.style.display = newExpanded
+                        ? "table-row-group"
+                        : "none";
+
+                    if (!newExpanded) {
+                        const groupName = wrapper.getAttribute("group-name");
+
+                        document.querySelectorAll(
+                            '.secondary-row[group-name="' + groupName + '"]'
+                        ).forEach(function(row) {
+
+                            if (row.classList.contains('parent')) {
+                                row.style.display = 'none';
+
+                                const innerRow = nextTr(row);
+
+                                if ($(innerRow).hasClass('active')) {
+                                    $(innerRow).removeClass('active');
+                                }
+                            }
+                        });
+
+                        const button = wrapper.querySelector('.showSecondaryRows');
+
+                        if (button) {
+                            const toggleIcon = button.querySelector('.toggle-icon');
+
+                            if (toggleIcon) {
+                                toggleIcon.classList.remove('fa-toggle-on');
+                                toggleIcon.classList.add('fa-toggle-off');
+                            }
+                        }
+                    }
+                });
 
                 const icon = btn.querySelector("i");
 
@@ -963,41 +1212,6 @@
                 }
 
                 btn.setAttribute("aria-expanded", newExpanded);
-
-                if (!newExpanded) {
-
-                    const groupName = tbody.getAttribute("group-name");
-
-                    tbody.style.display = "none";
-
-                    document.querySelectorAll(
-                        '.secondary-row[group-name="' + groupName + '"]'
-                    ).forEach(function(row) {
-
-                        if (row.classList.contains('parent')) {
-                            row.style.display = 'none';
-
-                            const innerRow = nextTr(row);
-
-                            if ($(innerRow).hasClass('active')) {
-                                $(innerRow).removeClass('active');
-                            }
-                        }
-                    });
-
-                    const button = tbody.querySelector('.showSecondaryRows');
-
-                    if (button) {
-                        const icon = button.querySelector('.toggle-icon');
-
-                        if (icon) {
-                            icon.classList.remove('fa-toggle-on');
-                            icon.classList.add('fa-toggle-off');
-                        }
-                    }
-                } else {
-                    tbody.style.display = "table-row-group";
-                }
 
 
             });

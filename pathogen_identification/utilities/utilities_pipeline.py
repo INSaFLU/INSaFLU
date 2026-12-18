@@ -714,6 +714,8 @@ class PipelineTree:
             for z in list(set([x[0] for x in self.nodes_compress]))
         }
 
+        print(self.compress_dag_dict)
+
 
 
 class UtilityDB:
@@ -1912,12 +1914,11 @@ class Parameter_DB_Utility:
             else:
                 root = node
 
-
-        if root == None:
-            raise ValueError("Root node not found")
+        #if root == None:
+        #    raise ValueError("Root node not found")
 
         from collections import deque
-        queue = deque([root])
+        queue = deque([root]) if root else deque()
         index = 0
         node_index = {}
 
@@ -2581,18 +2582,15 @@ class SoftwareTreeUtils:
         leaves = []
         node_dag_dict = {}
         root = None
+
         for node in tree_nodes:
             if node.parent is not None:
                 node_dag_dict.setdefault(node.parent.pk, []).append(node) 
             else:
                 root = node
-
-
-        if root == None:
-            raise ValueError("Root node not found")
-
+        
         from collections import deque
-        queue = deque([root])
+        queue = deque([root]) if root else deque()
         index = 0
         node_index = {}
 
@@ -2612,12 +2610,6 @@ class SoftwareTreeUtils:
                 edges.append((
                     node_index[parent], node_index[child.pk]
                 ))
-
-        #    if node.parent:
-        #        edges.append((node.parent.index, node.index))
-        #    nodes.append((node.index, (node.name, node.value, node.node_type)))
-        #    if node.node_place == SoftwareTreeNode.LEAF_node:
-        #        leaves.append(node.index)
 
         pipeline_tree = PipelineTree(
             technology=software_tree.technology,
@@ -2702,7 +2694,7 @@ class SoftwareTreeUtils:
                     node_type=tree_node[1][2],
                     parent=software_parent,
                     node_place=SoftwareTreeNode.LEAF_node if is_leaf else SoftwareTreeNode.INTERNAL_node,
-                    index = software_tree.new_leaf_index
+                    tree_index = software_tree.new_leaf_index
                 )
                 software_node.save()
             
@@ -2773,7 +2765,7 @@ class SoftwareTreeUtils:
                         node_type=node[2],
                         parent=parent_node,
                         node_place=is_leaf,
-                        index = software_tree.new_leaf_index
+                        tree_index = software_tree.new_leaf_index
                     )
                     with transaction.atomic():
                         tree_node.save()
@@ -2927,11 +2919,6 @@ class SoftwareTreeUtils:
 
         submission_dict = {sample: []}
 
-        #available_path_nodes = self.get_sample_pathnodes(
-        #    screening=False,
-        #    mapping_only=True,
-        #)
-
         available_path_nodes = self.query_available_pathnodes(
             pipeline_type=SoftwareTree.PIPELINE_TYPE_MAPPING
         )
@@ -2942,10 +2929,6 @@ class SoftwareTreeUtils:
             )
         )
 
-        # samples_leaf_dict = {
-        #    sample: available_path_nodes.values() for sample in submission_dict.keys()
-        # }
-
         return clean_samples_leaf_dict
 
     def check_runs_to_submit_screening_sample(self, sample: PIProject_Sample) -> dict:
@@ -2954,11 +2937,6 @@ class SoftwareTreeUtils:
         """
 
         submission_dict = {sample: []}
-
-        #available_path_nodes = self.get_sample_pathnodes(
-        #    screening=True,
-        #    mapping_only=False,
-        #)
 
         available_path_nodes= self.query_available_pathnodes(
             pipeline_type=SoftwareTree.PIPELINE_TYPE_SCREENING,
@@ -3050,16 +3028,6 @@ class SoftwareTreeUtils:
         }
 
         return all_paths
-
-    def generate_software_tree(self, tree_makeup: int):
-        """
-        Generate a software tree for a technology and a tree makeup
-        """
-
-        if self.check_default_software_tree_exists(global_index=tree_makeup):
-            return self.query_software_default_tree(global_index=tree_makeup)
-        else:
-            raise Exception("No software tree for technology")
 
     def generate_software_tree_register(self, local_tree: PipelineTree):
         """

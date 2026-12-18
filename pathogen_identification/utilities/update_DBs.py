@@ -51,23 +51,31 @@ def RegisterRunReads(runmain: RunMain, run_class: RunEngine_class):
 
     try:
         run_read_register = RunReadsRegister.objects.get(run=runmain)
-        run_read_register.qc_reads_r1 = run_class.sample.r1.clean
-        run_read_register.qc_reads_r2 = run_class.sample.r2.clean
+        run_read_register.qc_reads_r1 = run_class.sample.r1.clean_filepath
+        run_read_register.qc_reads_r2 = run_class.sample.r2.clean_filepath
         run_read_register.enriched_reads_r1 = run_class.sample.r1.enriched
         run_read_register.enriched_reads_r2 = run_class.sample.r2.enriched
+        run_read_register.enriched_excluded_reads_r1 = run_class.sample.r1.enriched_excluded
+        run_read_register.enriched_excluded_reads_r2 = run_class.sample.r2.enriched_excluded
         run_read_register.depleted_reads_r1 = run_class.sample.r1.depleted
         run_read_register.depleted_reads_r2 = run_class.sample.r2.depleted
+        run_read_register.depleted_excluded_reads_r1 = run_class.sample.r1.depleted_excluded
+        run_read_register.depleted_excluded_reads_r2 = run_class.sample.r2.depleted_excluded
         run_read_register.save()
 
     except RunReadsRegister.DoesNotExist:
         run_read_register = RunReadsRegister(
             run=runmain,
-            qc_reads_r1=run_class.sample.r1.clean,
-            qc_reads_r2=run_class.sample.r2.clean,
+            qc_reads_r1=run_class.sample.r1.clean_filepath,
+            qc_reads_r2=run_class.sample.r2.clean_filepath,
             enriched_reads_r1=run_class.sample.r1.enriched,
             enriched_reads_r2=run_class.sample.r2.enriched,
+            enriched_excluded_reads_r1=run_class.sample.r1.enriched_excluded,
+            enriched_excluded_reads_r2=run_class.sample.r2.enriched_excluded,
             depleted_reads_r1=run_class.sample.r1.depleted,
             depleted_reads_r2=run_class.sample.r2.depleted,
+            depleted_excluded_reads_r1=run_class.sample.r1.depleted_excluded,
+            depleted_excluded_reads_r2=run_class.sample.r2.depleted_excluded,
         )
 
         run_read_register.save()

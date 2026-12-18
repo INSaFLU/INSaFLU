@@ -1,8 +1,12 @@
 import os
+import sqlite3
+from contextlib import closing
+from datetime import datetime
 
 import pandas as pd
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
+from django.db.models import F
 
 from constants.constants import Televir_Metadata_Constants
 from managing_files.models import ProcessControler
@@ -57,6 +61,141 @@ def extract_file_accids(file, output_file, pattern_include="", pattern_exclude="
     with open(output_file, "r") as f:
         accids = f.readlines()
     return {accid.strip().split(":")[0].replace(">", ""): 0 for accid in accids}
+
+
+ACCESSION_TABLES = {
+    "protein": "protein_accessions",
+    "nuc": "nucleotide_accessions",
+}
+
+ENTREZ_DB_BY_SEQ_TYPE = {
+    "protein": "protein",
+    "nuc": "nuccore",
+}
+
+METADATA_COLUMNS = (
+    "db_key",
+    "seq_type",
+    "version",
+    "fingerprint",
+    "source_url",
+    "state",
+    "row_count",
+    "taxid_count",
+    "updated_at",
+)
+
+
+def open_accession_db(path):
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"TELEVIR accession database not found: {path}")
+    return sqlite3.connect(f"file:{os.path.abspath(path)}?mode=ro", uri=True)
+
+
+def load_accession_rows(accession_db_paths):
+    frames = []
+    for seq_type, db_path in accession_db_paths.items():
+        table = ACCESSION_TABLES.get(seq_type)
+        if table is None:
+            continue
+        with closing(open_accession_db(db_path)) as conn:
+            try:
+                frame = pd.read_sql_query(
+                    f"""
+                    SELECT dbs AS db_key, acc, taxid, file, acc_in_file
+                    FROM {table}
+                    WHERE acc IS NOT NULL AND taxid IS NOT NULL AND file IS NOT NULL
+                    """,
+                    conn,
+                )
+            except sqlite3.DatabaseError as exc:
+                raise RuntimeError(
+                    f"Could not read TELEVIR accession table {table} from {db_path}: {exc}"
+                ) from exc
+        frame["seq_type"] = seq_type
+        frames.append(frame)
+    columns = ["db_key", "acc", "taxid", "file", "acc_in_file", "seq_type"]
+    if not frames:
+        return pd.DataFrame(columns=columns)
+    return pd.concat(frames, ignore_index=True)[columns]
+
+
+def load_accession_metadata(accession_db_paths):
+    metadata = {}
+    for db_path in accession_db_paths.values():
+        with closing(open_accession_db(db_path)) as conn:
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT db_key, seq_type, version, fingerprint, source_url, state,
+                           row_count, taxid_count, updated_at
+                    FROM accession_metadata
+                    """
+                ).fetchall()
+            except sqlite3.DatabaseError as exc:
+                raise RuntimeError(
+                    f"Could not read TELEVIR accession metadata from {db_path}: {exc}"
+                ) from exc
+        for row in rows:
+            entry = dict(zip(METADATA_COLUMNS, row))
+            metadata[(entry["seq_type"], entry["db_key"])] = entry
+    return metadata
+
+
+def parse_db_timestamp(value):
+    if not value:
+        return None
+    try:
+        return datetime.strptime(str(value), "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+
+
+def build_file_metadata_map(accid_file_df, accession_metadata):
+    file_metadata = {}
+    if accid_file_df.empty:
+        return file_metadata
+    pairs = accid_file_df[["file", "seq_type", "db_key"]].drop_duplicates()
+    for file_str, group in pairs.groupby("file", sort=False):
+        candidates = [
+            accession_metadata[(row.seq_type, row.db_key)]
+            for row in group.itertuples(index=False)
+            if (row.seq_type, row.db_key) in accession_metadata
+        ]
+        if not candidates:
+            continue
+        candidates.sort(key=lambda entry: entry.get("updated_at") or "")
+        file_metadata[file_str] = candidates[-1]
+    return file_metadata
+
+
+def accession_metadata_fields(entry):
+    if not entry:
+        return {}
+    return {
+        "accession_version": entry.get("version"),
+        "accession_fingerprint": entry.get("fingerprint"),
+        "accession_state": entry.get("state"),
+        "accession_source_url": entry.get("source_url"),
+        "accession_updated_at": parse_db_timestamp(entry.get("updated_at")),
+    }
+
+
+def print_accession_versions(accession_metadata):
+    for (seq_type, db_key), entry in sorted(
+        accession_metadata.items(),
+        key=lambda item: (str(item[0][0] or ""), str(item[0][1] or "")),
+    ):
+        print(
+            f"TELEVIR accession source {seq_type}/{db_key}: "
+            f"version={entry.get('version') or '-'} "
+            f"state={entry.get('state') or '-'} "
+            f"fingerprint={entry.get('fingerprint') or '-'} "
+            f"updated_at={entry.get('updated_at') or '-'} "
+            f"rows={entry.get('row_count') or 0} "
+            f"with_taxid={entry.get('taxid_count') or 0} "
+            f"source={entry.get('source_url') or '-'}"
+        )
 
 
 class Command(BaseCommand):
@@ -141,8 +280,11 @@ class Command(BaseCommand):
             )
 
             # accids on file
-            accid_file_path = metadadata_constants.accession_to_taxid_path
-            accid_file_df = pd.read_csv(accid_file_path, sep="\t")
+            accession_db_paths = metadadata_constants.accession_db_paths
+            accid_file_df = load_accession_rows(accession_db_paths)
+            accession_metadata = load_accession_metadata(accession_db_paths)
+            file_metadata = build_file_metadata_map(accid_file_df, accession_metadata)
+            print_accession_versions(accession_metadata)
 
             print(f"Number of accids on file: {len(accid_file_df)}")
 
@@ -165,27 +307,45 @@ class Command(BaseCommand):
 
             if options["curate"] is False:
                 entrez_descriptions = []
-                for file_source, file_df in accid_file_df.groupby("file"):
+                for (file_source, db_key, seq_type), file_df in accid_file_df.groupby(
+                    ["file", "db_key", "seq_type"]
+                ):
 
                     file_descriptor = entrez_connection.run_entrez_query(
                         query_list=file_df.acc.unique().tolist(),
+                        db=ENTREZ_DB_BY_SEQ_TYPE.get(seq_type, "nuccore"),
                     )
                     file_descriptor["file"] = file_source
                     entrez_descriptions.append(file_descriptor)
 
                 entrez_descriptions = pd.concat(entrez_descriptions, ignore_index=True)
 
+                if accid_file_df["acc"].notna().any() and entrez_descriptions.empty:
+                    raise RuntimeError(
+                        "Entrez returned no descriptions for the accessions on file"
+                    )
+
             else:
-                entrez_descriptions = ReferenceSource.objects.all()
                 entrez_descriptions = pd.DataFrame(
-                    [
-                        {
-                            "accession": source.accid,
-                            "description": source.description,
-                            "taxid": source.taxid.taxid,
-                        }
-                        for source in entrez_descriptions
-                    ]
+                    list(
+                        ReferenceSourceFileMap.objects.select_related(
+                            "reference_source",
+                            "reference_source__taxid",
+                            "reference_source_file",
+                        )
+                        .filter(
+                            reference_source__accid__isnull=False,
+                            reference_source__taxid__taxid__isnull=False,
+                            reference_source_file__file__isnull=False,
+                        )
+                        .distinct()
+                        .values(
+                            accession=F("reference_source__accid"),
+                            description=F("reference_source__description"),
+                            taxid=F("reference_source__taxid__taxid"),
+                            file=F("reference_source_file__file"),
+                        )
+                    )
                 )
 
             print("Retrieved entrez descriptions")
@@ -323,12 +483,22 @@ class Command(BaseCommand):
 
 
                     # get reference source file
+                    metadata_fields = accession_metadata_fields(file_metadata.get(file_str))
                     try:
                         ref_source_file = ReferenceSourceFile.objects.get(file=file_str)
                     except ReferenceSourceFile.DoesNotExist:
                         ref_source_file = ReferenceSourceFile.objects.create(
-                            file=file_str
+                            file=file_str,
+                            **metadata_fields,
                         )
+                    else:
+                        if metadata_fields and any(
+                            getattr(ref_source_file, field) != value
+                            for field, value in metadata_fields.items()
+                        ):
+                            for field, value in metadata_fields.items():
+                                setattr(ref_source_file, field, value)
+                            ref_source_file.save(update_fields=list(metadata_fields))
 
                     # description = entrez_connection
 
@@ -345,6 +515,8 @@ class Command(BaseCommand):
                         )
         except Exception as e:
             print(e)
+            import traceback
+            traceback.print_exc()
             process_SGE.set_process_controler(
                 user,
                 process_controler.get_name_televir_reference_update(

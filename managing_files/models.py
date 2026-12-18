@@ -1995,13 +1995,19 @@ class ProcessControler(models.Model):
     def get_name_televir_reference_update(self, user_pk):
         return "televir_reference_update_{}".format(user_pk)
 
+    def get_name_build_centrifuge_db(self, user_pk):
+        return "build_centrifuge_db_{}".format(user_pk)
+
+    def get_name_build_kraken2_db(self, user_pk):
+        return "build_kraken2_db_{}".format(user_pk)
+
     def get_name_televir_project_sample(self, batch_pk, sample_pk):
         return "{}{}_sample_{}".format(
             ProcessControler.PREFIX_TELEVIR_RUN_BATCH, batch_pk, sample_pk
         )
 
-    def get_name_televir_project_sample_metagenomics_run(self, sample_pk, leaf_pk):
-        return "{}_combined_metagen_{}_{}".format(
+    def get_name_televir_sample_mapping(self, sample_pk, leaf_pk):
+        return "{}_televir_mapping_{}_{}".format(
             ProcessControler.PREFIX_TELEVIR_PROJECT, sample_pk, leaf_pk
         )
 
@@ -2013,11 +2019,6 @@ class ProcessControler(models.Model):
     def get_name_televir_project_sample_control_map(self, sample_pk, leaf_pk):
         return "{}_televir_control_map_{}_{}".format(
             ProcessControler.PREFIX_TELEVIR_PROJECT, sample_pk, leaf_pk
-        )
-
-    def get_name_televir_project_sample_metagenomics(self, sample_pk):
-        return "{}_combined_metagen_{}".format(
-            ProcessControler.PREFIX_TELEVIR_PROJECT, sample_pk
         )
 
     def get_name_televir_project_sample_sort(self, sample_pk):
@@ -2053,11 +2054,6 @@ class ProcessControler(models.Model):
             ProcessControler.PREFIX_TELEVIR_PROJECT, project_id
         )
 
-    def get_name_televir_teleflu_project_process(self, project_id):
-        return "{}_teleflu_project_process_{}".format(
-            ProcessControler.PREFIX_TELEVIR_PROJECT, project_id
-        )
-
     def get_name_televir_project_merge_explify(self, project_pk):
         return "{}_report_merge_explify_{}".format(
             ProcessControler.PREFIX_TELEVIR_PROJECT, project_pk
@@ -2076,11 +2072,6 @@ class ProcessControler(models.Model):
     def get_name_televir_project_merge_explify_external(self, user_pk):
         return "{}_report_merge_explify_EXT_{}".format(
             ProcessControler.PREFIX_TELEVIR_PROJECT, user_pk
-        )
-
-    def get_name_televir_run(self, project_pk, sample_pk, leaf_pk) -> str:
-        return "{}{}_sample_{}_leaf_{}".format(
-            ProcessControler.PREFIX_TELEVIR_PROJECT, project_pk, sample_pk, leaf_pk
         )
 
     def get_name_televir_map(self, reference_pk):

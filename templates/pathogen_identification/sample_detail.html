@@ -50,7 +50,7 @@
     .slider-container {
         position: fixed;
         top: 30px; /* Adjust based on the top space */
-        right: 320px; /* Adjust based on the default width */
+        right: 500px; /* Adjust based on the default width */
         z-index: 1001; /* Ensure it appears above other content */
     }
 
@@ -184,20 +184,32 @@
                     </div>
                     {% endif %}
                     {% if data_exists %}
-                    <div class="column-sm">
-                        {% if run_main.enrichment_performed or run_main.host_depletion_performed %}
-                        <form id="download_processed_reads_r1" action="{% url 'download_file' %}" method="POST">
-                            {% csrf_token %}
-                            <input type=submit value="processed R1 (.gz)" name="btn1" style= "font-size: 13px;">
-                            <input type="hidden" name="file_path" value="{{run_main.processed_reads_r1}}">
-                        </form>
-                        {% if run_main.sample.sample.is_valid_2 %}
-                        <form id="download_processed_reads_r2" action="{% url 'download_file' %}" method="POST">
-                            {% csrf_token %}
-                            <input type=submit value="processed R2 (.gz)" name="btn2">
-                            <input type="hidden" name="file_path" value="{{run_main.processed_reads_r2}}">
-                        </form>
-                        {% endif %}
+                    <div class="col-sm">
+                        {% if preprocessing_downloads %}
+                        <div class="btn-group" style="float: right;" >
+                            <button type="button" class="btn btn-primary dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                Download reads
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-right">
+                                {% for group in preprocessing_downloads %}
+                                <h6 class="dropdown-header">{{ group.label }}</h6>
+                                {% if group.r1 %}
+                                <form method="post" action="{% url 'download_file' %}" style="padding: 0px; margin: 0px;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="file_path" value="{{ group.r1 }}">
+                                    <button type="submit" class="dropdown-item">R1 (.gz)</button>
+                                </form>
+                                {% endif %}
+                                {% if group.r2 %}
+                                <form method="post" action="{% url 'download_file' %}" style="padding: 0px; margin: 0px;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="file_path" value="{{ group.r2 }}">
+                                    <button type="submit" class="dropdown-item">R2 (.gz)</button>
+                                </form>
+                                {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
                         {% endif %}
                     </div>
                     {% endif %}
@@ -576,16 +588,34 @@
                                     {% if final_report.private_counts_exist %}
                                     <!-- Second section -->
                                     <div class="custom-section">
-                                        private reads: {{final_report.private_counts}}
+                                        private reads: {{final_report.private_counts}} ({{final_report.total_private_percent}}%)
                                     </div>
                                     {% endif %}
                                     <!-- Third section -->
+                                    {% if final_report.windows_covered %}
                                     <div class="custom-section">
-                                        private reads proportion: {{final_report.private_proportion}}
+                                        <span class="d-inline-flex align-items-center" title="Windows covered: {{final_report.windows_covered}}">
+                                            <span class="small mr-2">Windows {{final_report.windows_covered}} ({{final_report.windows_covered_percent}}%)</span>
+                                            <div class="progress" style="height:8px;width:100px;">
+                                                <div class="progress-bar {{final_report.windows_covered_class}}" role="progressbar" style="width: {{final_report.windows_covered_percent|default:0 }}%" aria-valuenow="{{final_report.windows_covered_percent|default:0 }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                            </div>
+                                        </span>
                                     </div>
+                                    {% endif %}
                                     <!-- Forth section -->
                                     <div class="custom-section">
                                         Group size {{final_report.group_list|length}}
+                                    </div>
+                                    <div class="custom-section">
+                                        <span class="badge {% if final_report.mapped_reads %}badge-success{% else %}badge-secondary{% endif %}" title="Reads mapped">
+                                            <i class="fa {% if final_report.mapped_reads %}fa-check{% else %}fa-times{% endif %}" aria-hidden="true"></i> reads
+                                        </span>
+                                        <span class="badge {% if final_report.mapped_contigs %}badge-success{% else %}badge-secondary{% endif %}" title="Contigs mapped">
+                                            <i class="fa {% if final_report.mapped_contigs %}fa-check{% else %}fa-times{% endif %}" aria-hidden="true"></i> contigs
+                                        </span>
+                                        <span class="badge badge-info" title="Workflows identified in">
+                                            <i class="fa fa-sitemap" aria-hidden="true"></i> {{final_report.workflow_count}} workflows
+                                        </span>
                                     </div>
                                     <div class="custom-section">
                                         {% if final_report.js_heatmap_ready %}
@@ -613,47 +643,47 @@
                         {% for value in report_group %}
                         <tr class="parent {{value.row_class_name}}" style="display: {{value.display}}" id="row_{{value.accid}}" group-name="{{final_report.name}}" first="{{value.first_in_group}}">
 
-                            <td data-title="Description" style="text-align: left;">
+                            <td data-title="Description" title="Description" style="text-align: left;">
                                 <a href="#" id="plot_detail_show" >{{value.description}}</a>
                             </td>
-                            <td data-title="Taxid">{{value.taxid}}</td>
-                            <td data-title="accID">
+                            <td data-title="Taxid" title="Taxid">{{value.taxid}}</td>
+                            <td data-title="accID" title="accID">
                                 <a href={{value.accid|link_ncbi}}>{{value.accid}}</a>
                             </td>
-                            <td data-title="Cov" style="{% depth_color value.coverage max_coverage %}">
+                            <td data-title="Cov" title="Cov" style="{% depth_color value.coverage max_coverage %}">
                                 {{value.coverage|round}}</td>
-                            <td data-title="Depth" style="{% depth_color value.depth run_detail.max_depth %}">
+                            <td data-title="Depth" title="Depth" style="{% depth_color value.depth run_detail.max_depth %}">
                                 {{value.depth|round}}</td>
-                            <td data-title="DepthC" style="{% depth_color value.depthR run_detail.max_depthR %}">
+                            <td data-title="DepthC" title="DepthC" style="{% depth_color value.depthR run_detail.max_depthR %}">
                                 {{value.depthR|round}}</td>
-                            <td data-title="Mapped reads" style="{% depth_color value.mapped_reads run_detail.max_mapped %}">
+                            <td data-title="Mapped reads" title="Mapped reads" style="{% depth_color value.mapped_reads run_detail.max_mapped %}">
                                 {{value.mapped_reads|round}}</td>
-                            <td data-title="start prop" style="{% depth_color value.ref_proportion run_detail.max_prop %}">
+                            <td data-title="start prop" title="start prop" style="{% depth_color value.ref_proportion run_detail.max_prop %}">
                                 {{value.ref_proportion|round_to_int}}</td>
-                            <td data-title="mapped_prop" style="{% depth_color value.mapped_proportion max_mapped_prop %}">
+                            <td data-title="mapped_prop" title="mapped_prop" style="{% depth_color value.mapped_proportion max_mapped_prop %}">
                                 {{value.mapped_proportion|round_to_int}}</td>
-                            <td data-title="Gaps" style="{% depth_color_gaps value.ngaps run_detail.max_gaps %}">
+                            <td data-title="Gaps" title="Gaps" style="{% depth_color_gaps value.ngaps run_detail.max_gaps %}">
                                 {{value.ngaps}}</td>
-                            <td data-title="Windows Covered" style="{% depth_color_windows value.windows_covered max_windows_covered %}">
+                            <td data-title="Windows Covered" title="Windows Covered" style="{% depth_color_windows value.windows_covered max_windows_covered %}">
                                 {% windows_safe value.windows_covered %}</td>
                             {% if private_reads_available %}
-                            <td data-title="Private reads" style="{% depth_color value.private_reads final_report.max_private_reads %}">
+                            <td data-title="Private reads" title="Private reads" style="{% depth_color value.private_reads final_report.max_private_reads %}">
                                 {{value.private_reads}}</td>
                             {% endif %}
                             {% if error_rate_available %}
-                            <td data-title="Error rate" style="{% depth_color_error value.error_rate max_error_rate %}">
+                            <td data-title="Error rate" title="Error rate" style="{% depth_color_error value.error_rate max_error_rate %}">
                                 {{value.error_rate}}</td>
                             {% endif %}
                             {% if is_classification %}
-                            <td data-title="class. success" style="{% success_count_color value.classification_success %}">
+                            <td data-title="class. success" title="class. success" style="{% success_count_color value.classification_success %}">
                                 {{value.classification_success}}</td>
-                            <td data-title="mapping success" style="{% success_count_color value.mapping_success %}">
+                            <td data-title="mapping success" title="mapping success" style="{% success_count_color value.mapping_success %}">
                                 {{value.mapping_success}}</td>
                             {% endif %}
-                            <td data-title="Warning" style="{% flag_false_positive_color value.depth value.depthR value.coverage value.mapped_reads value.windows_covered project_index %}">
+                            <td data-title="Warning" title="Warning" style="{% flag_false_positive_color value.depth value.depthR value.coverage value.mapped_reads value.windows_covered project_index %}">
                                 {% flag_false_positive value.depth value.depthR value.coverage value.mapped_reads value.windows_covered project_index %}</td>
                             {% if in_control %}
-                            <td data-title="Control" style="{% flag_control_color value.control_flag %}">
+                            <td data-title="Control" title="Control" style="{% flag_control_color value.control_flag %}">
                                 {{ value.control_flag_str }}</td>
                             {% endif %}
 
@@ -897,7 +927,7 @@
 {% block js %}
 
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/2.0.2/jquery.min.js"></script>
-<script type="text/javascript" src="https://igv.org/web/release/2.3.3/dist/igv.min.js"></script>
+<script type="text/javascript" src="{% static 'vendor/igv/igv.min.js' %}"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/es5-shim/4.5.7/es5-shim.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/es6-shim/0.35.3/es6-shim.js"></script>
 <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
@@ -942,28 +972,35 @@
             event.stopPropagation();
             var button = event.target.closest('.showSecondaryRows');
             var groupName = button.getAttribute('group-name');
+            if (!groupName) { return; }
+
             var allRows = document.querySelectorAll('.secondary-row[group-name="' + groupName + '"]');
             var icon = button.querySelector('.toggle-icon');
-            
+
+            var expand = false;
             for (var i = 0; i < allRows.length; i++) {
-                if (allRows[i].classList.contains('parent')) {
-                    if (allRows[i].style.display === 'none') {
-                        allRows[i].style.display = 'table-row';
-                        icon.classList.remove('fa-toggle-off');
-                        icon.classList.add('fa-toggle-on');
-                    } else {
-
-                        inner_row= nextTr(allRows[i]);
-                        if ($(inner_row).hasClass("active")) {
-                            $(inner_row).toggleClass("active");
-                        }       
-
-                        allRows[i].style.display = 'none';
-                        icon.classList.remove('fa-toggle-on');
-                        icon.classList.add('fa-toggle-off');
-             
-                    }
+                if (allRows[i].classList.contains('parent') && allRows[i].style.display === 'none') {
+                    expand = true;
+                    break;
                 }
+            }
+
+            for (var j = 0; j < allRows.length; j++) {
+                if (!allRows[j].classList.contains('parent')) { continue; }
+                if (expand) {
+                    allRows[j].style.display = 'table-row';
+                } else {
+                    var innerRow = nextTr(allRows[j]);
+                    if ($(innerRow).hasClass('active')) {
+                        $(innerRow).removeClass('active');
+                    }
+                    allRows[j].style.display = 'none';
+                }
+            }
+
+            if (icon) {
+                icon.classList.remove('fa-toggle-off', 'fa-toggle-on');
+                icon.classList.add(expand ? 'fa-toggle-on' : 'fa-toggle-off');
             }
         });
     }

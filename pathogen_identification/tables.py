@@ -105,50 +105,8 @@ class ProjectTable(tables.Table):
         """
         return record.technology
 
-    def render_processes(self, record):
-        return (
-            f"{self.render_running_processes(record)} / "
-            f"{self.render_queued_processes(record)} / "
-            f"{self.render_finished_processes(record)}"
-        )
-
-    def render_running_processes(self, record):
-        """
-        return number of running processes in this project"""
-
-        parameter_sets = ParameterSet.objects.filter(
-            project=record, sample__sample__is_deleted=False, status=ParameterSet.STATUS_RUNNING
-        ).count()
-        return parameter_sets
-
-    def render_queued_processes(self, record):
-        """
-        return number of queued processes in this project"""
-
-        queued = ParameterSet.objects.filter(
-            project=record, sample__sample__is_deleted=False, status=ParameterSet.STATUS_QUEUED
-        ).count()
-
-        mapping_runs = RunMain.objects.filter(
-            project=record,
-            run_type=RunMain.RUN_TYPE_MAP_REQUEST,
-            status=RunMain.STATUS_PREP,
-            parameter_set__status=ParameterSet.STATUS_PROXIED,
-        ).count()
-
-        queued += mapping_runs
-
-        return queued
-
-    def render_finished_processes(self, record):
-        """
-        return number of finished processes in this project"""
-
-        parameter_sets = ParameterSet.objects.filter(
-            project=record, sample__sample__is_deleted=False, status=ParameterSet.STATUS_FINISHED
-        ).count()
-    
-        return parameter_sets
+    def render_processes(self, record: Projects):
+        return mark_safe(record.render_processes)
 
     def render_settings(self, record):
         color = ""
@@ -520,7 +478,7 @@ class SampleTableOne(tables.Table):
 
         return mark_safe(
                     f"""
-            {deployment_management} |  {processes}
+            {deployment_management} | <p style="display:inline;" title='Running / Queued / Finished'> {processes} </p>
         """
         )
     def render_deploy(self, record: PIProject_Sample):
@@ -731,28 +689,22 @@ class SampleTableOne(tables.Table):
         """
         return number of running processes in this project"""
 
-        queued = ParameterSet.objects.filter(
-            sample=record, project=record.project, status=ParameterSet.STATUS_QUEUED
-        ).count()
+        #queued = ParameterSet.objects.filter(
+        #    sample=record, project=record.project, status=ParameterSet.STATUS_QUEUED
+        #).count()
 
         mapping_runs = RunMain.objects.filter(
             sample=record,
-            run_type__in=[
-                RunMain.RUN_TYPE_MAP_REQUEST,
-                RunMain.RUN_TYPE_COMBINED_MAPPING,
-                RunMain.RUN_TYPE_MAP_REQUEST,
-                RunMain.RUN_TYPE_PANEL_MAPPING,
-            ],
-            parameter_set__status__in=[
-                ParameterSet.STATUS_PROXIED,
-                ParameterSet.STATUS_QUEUED,
-                ParameterSet.STATUS_NOT_STARTED,
+            run_type__in=RunMain.RUN_TYPE_MAPPINGS,
+            status__in=[
+                RunMain.STATUS_DEFAULT,
+                RunMain.STATUS_PREP,
+                RunMain.STATUS_QUEUED,
             ],
         ).count()
 
-        queued += mapping_runs
 
-        return queued
+        return mapping_runs
 
     def render_mapping_runs(self, record):
         """
@@ -762,12 +714,7 @@ class SampleTableOne(tables.Table):
         return RunMain.objects.filter(
             sample__name=record.name,
             project=record.project,
-            run_type__in=[
-                RunMain.RUN_TYPE_MAP_REQUEST,
-                RunMain.RUN_TYPE_COMBINED_MAPPING,
-                RunMain.RUN_TYPE_MAP_REQUEST,
-                RunMain.RUN_TYPE_PANEL_MAPPING,
-            ],
+            run_type__in=RunMain.RUN_TYPE_MAPPINGS,
             status__in=[
                 RunMain.STATUS_DEFAULT,
                 RunMain.STATUS_RUNNING,
@@ -776,25 +723,14 @@ class SampleTableOne(tables.Table):
         ).count()
 
 
-    def render_processes(self, record):
+    def render_processes(self, record: PIProject_Sample):
         
         """
         Render the running / queued / finished processes for a sample.
         Prefer precomputed attributes (set by the view) to avoid per-row DB queries.
         Fall back to DB counting if attributes are not present.
         """
-        running = getattr(record, "_proc_running", None)
-        if running is None:
-            # Fallback: preserve previous behavior (single-sample DB queries)
-            running = RunMain.objects.filter(sample=record, status=RunMain.STATUS_RUNNING).count()
-            queued = RunMain.objects.filter(sample=record, status=RunMain.STATUS_QUEUED).count()
-            finished = RunMain.objects.filter(sample=record, status=RunMain.STATUS_FINISHED).count()
-        else:
-            queued = getattr(record, "_proc_queued", 0)
-            finished = getattr(record, "_proc_finished", 0)
-
-        # Simple, safe output (numbers only) — no unescaped HTML required
-        return mark_safe(f"{running} / {queued} / {finished}")
+        return mark_safe(record.render_processes)
 
     def render_finished_processes(self, record):
         """
@@ -1017,7 +953,7 @@ class ReferenceSourceTable(tables.Table):
 
 class TeleFluReferenceTable(tables.Table):
     select_ref = tables.CheckBoxColumn(
-        verbose_name=("Select One"),
+        verbose_name=("Select References"),
         accessor="pk",
         orderable=False,
         attrs={"th__input": {"name": "teleflu_select_ref", "style": "display: none;"}},
@@ -1068,6 +1004,51 @@ class TeleFluReferenceTable(tables.Table):
         if record.ensemble_ranking is None:
             return "Not available"
         return record.ensemble_ranking
+
+
+class TeleFluReferenceMapTable(tables.Table):
+    select_ref = tables.CheckBoxColumn(
+        verbose_name="Select",
+        accessor="pk",
+        orderable=False,
+        attrs={
+            "th__input": {
+                "id": "teleflu_map_select_all",
+                "class": "teleflu-map-select-all",
+                "type": "checkbox",
+            }
+        },
+    )
+    accid = tables.Column(verbose_name="Accession id", orderable=False)
+    description = tables.Column(verbose_name="Description", orderable=False)
+    taxid = tables.Column(verbose_name="Taxid", orderable=False)
+    source_file = tables.Column(verbose_name="Reference file", orderable=False)
+
+    class Meta:
+        attrs = {"class": "paleblue"}
+
+    def render_select_ref(self, value, record: ReferenceSourceFileMap):
+        return mark_safe(
+            '<input class="teleflu-reference-map-checkbox" name="teleflu_map_ref" id="teleflu_map_ref_{}" map_id="{}" type="checkbox" value="{}"/>'.format(
+                record.pk,
+                record.pk,
+                record.pk,
+            )
+        )
+
+    def render_accid(self, record: ReferenceSourceFileMap):
+        return record.reference_source.accid
+
+    def render_description(self, record: ReferenceSourceFileMap):
+        return record.reference_source.description
+
+    def render_taxid(self, record: ReferenceSourceFileMap):
+        return record.reference_source.taxid
+
+    def render_source_file(self, record: ReferenceSourceFileMap):
+        if record.reference_source_file is None:
+            return ""
+        return record.reference_source_file.file
 
 
 class TeleFluInsaFLuProjectTable(tables.Table):
@@ -1436,6 +1417,10 @@ class RawReferenceTable_Basic(tables.Table):
                 + '"><i class="fa fa-eye"></i></span> </a>'
             )
             return mark_safe("Unmapped" + button)
+
+        elif record.status == RawReference.STATUS_MAPPING_REQUESTED:
+            button = "Redeployed"
+            return button
 
 
 class RawReferenceTable(RawReferenceTable_Basic):

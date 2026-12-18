@@ -210,6 +210,13 @@ function show_igv(item) {
     });
 }
 
+function cell_text_for_export(cell) {
+    if (cell.innerText || !cell.classList.contains('extra-column')) {
+        return cell.innerText || '';
+    }
+    return cell.textContent || '';
+}
+
 //  Download the table as a CSV file
 
 document.getElementById("report_download").addEventListener("click", function (e) {
@@ -231,7 +238,7 @@ function download_table_as_csv(table_id, separator = '\t') {
         
             for (var j = 0; j < cols.length; j++) {
                 // Clean innertext to remove multiple spaces and jumpline (break csv)
-                var data = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, '').replace(/(\s\s)/gm, ' ');
+                var data = cell_text_for_export(cols[j]).replace(/(\r\n|\n|\r)/gm, '').replace(/(\s\s)/gm, ' ');
 
                 // Escape double-quote with double-double-quote (see https://stackoverflow.com/questions/17808511/properly-escape-a-double-quote-in-csv)
                 data = data.replace(/"/g, '""');
@@ -250,7 +257,7 @@ function download_table_as_csv(table_id, separator = '\t') {
         
             for (var j = 0; j < cols.length; j++) {
                 // Clean innertext to remove multiple spaces and jumpline (break csv)
-                var data = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, '').replace(/(\s\s)/gm, ' ')
+                var data = cell_text_for_export(cols[j]).replace(/(\r\n|\n|\r)/gm, '').replace(/(\s\s)/gm, ' ')
                 // Escape double-quote with double-double-quote (see https://stackoverflow.com/questions/17808511/properly-escape-a-double-quote-in-csv)
                 data = data.replace(/"/g, '""');
                 // Push escaped string

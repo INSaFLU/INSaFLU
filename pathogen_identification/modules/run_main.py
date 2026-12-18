@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from pathogen_identification.constants_settings import ConstantsSettings
-from pathogen_identification.models import PIProject_Sample, Projects
+from pathogen_identification.models import PIProject_Sample, Projects, RunMain
 from pathogen_identification.modules.assembly_class import Assembly_class
 from pathogen_identification.modules.classification_class import Classifier
 from pathogen_identification.modules.metadata_handler import RunMetadataHandler
@@ -629,8 +629,7 @@ class RunDetail_main:
 
     def Update(self, config: dict, method_args: pd.DataFrame):
         self.method_args = pd.concat((self.method_args, method_args))
-        # with open(config_json) as json_file:
-        #    config = json.load(json_file)
+
 
         self.config = config
         self.prefix = config["prefix"]
@@ -689,8 +688,8 @@ class Run_Deployment_Methods(RunDetail_main):
                 self.filtered_reads_dir,
                 self.type,
                 self.preprocess_method,
-                self.sample.r1.clean,
-                self.sample.r2.clean,
+                self.sample.r1.clean_filepath,
+                self.sample.r2.clean_filepath,
                 self.threads,
                 self.subsample,
                 logging_level=self.logger_level_detail,
@@ -787,7 +786,6 @@ class Run_Deployment_Methods(RunDetail_main):
             self.preprocess_drone.fake_run()
         else:
             self.update_reads()
-
             self.preprocess_drone.run()
 
     def deploy_HD(self):
@@ -1035,8 +1033,8 @@ class RunEngine_class(Run_Deployment_Methods):
         self.sample.input_fastqc_report = self.preprocess_drone.input_qc_report
         self.sample.processed_fastqc_report = self.preprocess_drone.processed_qc_report
 
-        self.sample.r1.is_clean()
-        self.sample.r2.is_clean()
+        self.sample.r1.clean()
+        self.sample.r2.clean()
         self.sample.reads_after_processing = self.sample.current_total_read_number()
         self.sample.get_fake_qc_data()
         self.sample.r1.clean_read_names()
@@ -1047,7 +1045,6 @@ class RunEngine_class(Run_Deployment_Methods):
             self.logger.info("Deploying QC")
             self.deploy_QC()
 
-            # self.sample.qc_soft = self.preprocess_drone.preprocess_method.name
             self.sample.input_fastqc_report = self.preprocess_drone.input_qc_report
             self.sample.processed_fastqc_report = (
                 self.preprocess_drone.processed_qc_report
@@ -1058,10 +1055,10 @@ class RunEngine_class(Run_Deployment_Methods):
         else:
             self.deploy_QC(fake_run=True)
 
-            shutil.copy(self.sample.r1.current, self.sample.r1.clean)
+            shutil.copy(self.sample.r1.current, self.sample.r1.clean_filepath)
 
             if self.sample.r2.exists:
-                shutil.copy(self.sample.r2.current, self.sample.r2.clean)
+                shutil.copy(self.sample.r2.current, self.sample.r2.clean_filepath)
 
             self.sample.qc_soft = "none"
             self.sample.input_fastqc_report = self.preprocess_drone.input_qc_report
@@ -1321,12 +1318,16 @@ class RunMainTree_class(Run_Deployment_Methods):
         self.sample.input_fastqc_report = self.preprocess_drone.input_qc_report
         self.sample.processed_fastqc_report = self.preprocess_drone.processed_qc_report
 
-        self.sample.r1.is_clean()
-        self.sample.r2.is_clean()
+        self.sample.r1.clean()
+        self.sample.r2.clean()
         self.sample.reads_after_processing = self.sample.current_total_read_number()
         self.sample.get_fake_qc_data()
         self.sample.r1.clean_read_names()
         self.sample.r2.clean_read_names()
+
+    
+    def update_run_main(self, run: RunMain):
+        self.run_pk= run.pk
 
     def Run_QC(self):
         if self.quality_control and not self.qc_performed:
@@ -1342,10 +1343,10 @@ class RunMainTree_class(Run_Deployment_Methods):
         ):
             self.deploy_QC(fake_run=True)
 
-            shutil.copy(self.sample.r1.current, self.sample.r1.clean)
+            shutil.copy(self.sample.r1.current, self.sample.r1.clean_filepath)
 
             if self.sample.r2.exists:
-                shutil.copy(self.sample.r2.current, self.sample.r2.clean)
+                shutil.copy(self.sample.r2.current, self.sample.r2.clean_filepath)
 
             self.sample.qc_soft = "none"
 
@@ -1368,23 +1369,29 @@ class RunMainTree_class(Run_Deployment_Methods):
             if self.enrichment_method.check_enriched_exist():
                 print("Enriched reads exist, retrieving")
 
-                r1_proc, r2_proc = self.enrichment_method.retrieve_enriched_reads()
+                r1_proc, r2_proc, r1_ex_proc, r2_ex_proc = self.enrichment_method.retrieve_enriched_reads()
                 enriched_read_number = self.enrichment_method.get_enriched_read_number()
                 print(f"Enriched read number: {enriched_read_number}")
                 if self.type == ConstantsSettings.PAIR_END:
                     enriched_read_number = enriched_read_number / 2
                     self.sample.r2.enriched_read_number = enriched_read_number
+                
                 self.sample.r1.enriched_read_number = enriched_read_number
-
                 self.sample.r1.enriched_exo = r1_proc
                 shutil.copy(r1_proc, self.sample.r1.enriched)
+                
+                if os.path.exists(r1_ex_proc):
+                    shutil.copy(r1_ex_proc, self.sample.r1.enriched_excluded)
 
-                if self.type == ConstantsSettings.PAIR_END:
+                if self.type == ConstantsSettings.PAIR_END and r2_proc is not None:
                     self.sample.r2.enriched_exo = r2_proc
                     shutil.copy(r2_proc, self.sample.r2.enriched)
+                    if os.path.exists(r2_ex_proc):
+                        shutil.copy(r2_ex_proc, self.sample.r2.enriched_excluded)
+
                 print("Enriched reads retrieved")
-                self.sample.r1.is_enriched()
-                self.sample.r2.is_enriched()
+                self.sample.r1.set_enriched()
+                self.sample.r2.set_enriched()
 
             else:
                 self.deploy_EN()
@@ -1398,27 +1405,32 @@ class RunMainTree_class(Run_Deployment_Methods):
                 + str(self.sample.r1.get_current_fastq_read_number())
             )
 
-            self.enrichment_performed = True
+            self.enrichment_performed = any([self.sample.r1.is_enriched, self.sample.r2.is_enriched])
 
         if self.depletion:
 
             if self.depletion_method.check_depleted_exist():
-                r1_proc, r2_proc = self.depletion_method.retrieve_depleted_reads()
+                r1_proc, r2_proc, r1_ex_proc, r2_ex_proc = self.depletion_method.retrieve_depleted_reads()
                 depleted_read_number = self.depletion_method.get_depleted_read_number()
                 if self.type == ConstantsSettings.PAIR_END:
                     depleted_read_number = depleted_read_number / 2
                     self.sample.r2.depleted_read_number = depleted_read_number
                 self.sample.r1.depleted_read_number = depleted_read_number
 
+                # move the files to the correct location
                 self.sample.r1.depleted_exo = r1_proc
                 shutil.copy(r1_proc, self.sample.r1.depleted)
+                if os.path.exists(r1_ex_proc):
+                    shutil.copy(r1_ex_proc, self.sample.r1.depleted_excluded)
 
-                if self.type == ConstantsSettings.PAIR_END:
+                if self.type == ConstantsSettings.PAIR_END and r2_proc is not None:
                     self.sample.r2.depleted_exo = r2_proc
                     shutil.copy(r2_proc, self.sample.r2.depleted)
+                    if os.path.exists(r2_ex_proc):
+                        shutil.copy(r2_ex_proc, self.sample.r2.depleted_excluded)
 
-                self.sample.r1.is_depleted()
-                self.sample.r2.is_depleted()
+                self.sample.r1.set_depleted()
+                self.sample.r2.set_depleted()
                 self.depletion_drone.deployed = True
 
             else:
@@ -1435,7 +1447,7 @@ class RunMainTree_class(Run_Deployment_Methods):
                 self.sample.r1.deplete(self.depletion_drone.classified_reads_list)
                 self.sample.r2.deplete(self.depletion_drone.classified_reads_list)
 
-            self.depletion_performed = True
+            self.depletion_performed = any([self.sample.r1.is_depleted, self.sample.r2.is_depleted])
 
         self.Update_exec_time()
         self.generate_output_data_classes()
@@ -1548,13 +1560,9 @@ class RunMainTree_class(Run_Deployment_Methods):
 
     def plan_remap_prep_safe(self):
         self.plan_remap_prep()
-        # self.export_intermediate_reports()
         self.remap_prepped = True
 
     def plan_remap_prep(self):
-
-        print("Planning remap preparation")
-        print(self.read_classification_drone.classification_report.head())
 
         self.metadata_tool.match_and_select_targets(
             self.read_classification_drone.classification_report,

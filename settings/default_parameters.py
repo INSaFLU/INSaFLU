@@ -14,14 +14,13 @@ from django.db import DatabaseError, transaction
 from constants.meta_key_and_values import MetaKeyAndValue
 from constants.software_names import SoftwareNames
 from managing_files.models import Project, ProjectSample
-from pathogen_identification.constants_settings import (
-    ConstantsSettings as PI_ConstantsSettings,
-)
-from pathogen_identification.utilities.utilities_pipeline import (
-    Utility_Pipeline_Manager,
-)
+from pathogen_identification.constants_settings import \
+    ConstantsSettings as PI_ConstantsSettings
+from pathogen_identification.utilities.utilities_pipeline import \
+    Utility_Pipeline_Manager
 from settings.constants_settings import ConstantsSettings
-from settings.models import Parameter, PipelineStep, Project, Software, Technology
+from settings.models import (Parameter, PipelineStep, Project, Software,
+                             Technology)
 from utils.lock_atomic_transaction import LockedAtomicTransaction
 
 
@@ -146,12 +145,11 @@ class DefaultParameters(object):
                 continue
 
     @transaction.atomic
-    def persist_parameters(self, vect_parameters: List[Parameter], type_of_use: int):
+    def persist_parameters(self, vect_parameters: List[Parameter], software: Optional[Software] = None):
         """
         persist a specific software by default
         param: type_of_use Can by Software.TYPE_OF_USE_project; Software.TYPE_OF_USE_project_sample
         """
-        software = None
         dt_out_sequential = {}
 
         for parameter in vect_parameters:
@@ -344,10 +342,7 @@ class DefaultParameters(object):
         """
         software_list = Software.objects.filter(
             owner=user,
-            technology__name__in=[
-                ConstantsSettings.TECHNOLOGY_illumina,
-                ConstantsSettings.TECHNOLOGY_illumina_old,
-            ],
+            technology__name = ConstantsSettings.TECHNOLOGY_illumina,
             parameter__project=project,
             parameter__project_sample=project_sample,
             pipeline_step__name=ConstantsSettings.PIPELINE_NAME_variant_detection,
@@ -357,10 +352,7 @@ class DefaultParameters(object):
         if len(software_list) == 0:
             software_list = Software.objects.filter(
                 owner=user,
-                technology__name__in=[
-                    ConstantsSettings.TECHNOLOGY_illumina,
-                    ConstantsSettings.TECHNOLOGY_illumina_old,
-                ],
+                technology__name = ConstantsSettings.TECHNOLOGY_illumina,
                 parameter__project=project,
                 pipeline_step__name=ConstantsSettings.PIPELINE_NAME_variant_detection,
                 is_to_run=True,
@@ -369,10 +361,7 @@ class DefaultParameters(object):
         if len(software_list) == 0:
             software_list = Software.objects.filter(
                 owner=user,
-                technology__name__in=[
-                    ConstantsSettings.TECHNOLOGY_illumina,
-                    ConstantsSettings.TECHNOLOGY_illumina_old,
-                ],
+                technology__name = ConstantsSettings.TECHNOLOGY_illumina,
                 parameter__project_sample=project_sample,
                 pipeline_step__name=ConstantsSettings.PIPELINE_NAME_variant_detection,
                 is_to_run=True,
@@ -880,6 +869,7 @@ class DefaultParameters(object):
         software_name,
         user,
         type_of_use,
+        pipeline_step,
         project,
         project_sample,
         sample,
@@ -890,13 +880,14 @@ class DefaultParameters(object):
         get software_name parameters, if it saved in database...
         """
         try:
-            software = Software.objects.get(
+            software = Software.objects.filter(
                 name=software_name,
                 owner=user,
                 type_of_use=type_of_use,
+                parameter__project=project,
                 technology__name=technology_name,
                 version_parameters=self.get_software_parameters_version(software_name),
-            )
+            ).first()
         except Software.DoesNotExist:
             if type_of_use == Software.TYPE_OF_USE_global:
                 try:
@@ -1448,8 +1439,9 @@ class DefaultParameters(object):
                 software.owner,
                 Software.TYPE_OF_USE_televir_global,
                 ConstantsSettings.TECHNOLOGY_illumina,
-                pipeline_step=ConstantsSettings.PIPELINE_NAME_metagenomics_screening,
+                pipeline_step=ConstantsSettings.PIPELINE_NAME_remapping,
             )
+        
         elif software.name == SoftwareNames.SOFTWARE_MINIMAP2_MAP_ASSEMBLY_name:
             return self.get_minimap2_map_assembly_default(
                 software.owner,
@@ -2519,7 +2511,7 @@ class DefaultParameters(object):
         parameter.sequence_out = 1
         parameter.range_available = "[50:500]"
         parameter.range_max = "500"
-        parameter.range_min = "50"
+        parameter.range_min = "30"
         parameter.description = (
             "filter: minimum length of the read to be kept. (Defaults to 100)"
         )
@@ -2942,11 +2934,9 @@ class DefaultParameters(object):
         parameter.is_to_run = True
         parameter.sequence_out = 1
         parameter.description = "flag calculations to use for mapping. defaults for viruses, bacteria, probes."
-
         vect_parameters.append(parameter)
 
         parameter = Parameter()
-
         parameter.name = SoftwareNames.SOFTWARE_televir_report_layout_threshold_name
         parameter.parameter = "0.5"
         parameter.type_data = Parameter.PARAMETER_float
@@ -2963,6 +2953,23 @@ class DefaultParameters(object):
             "read sharing threshold used to group references into groups"
         )
         vect_parameters.append(parameter)
+
+        parameter = Parameter()
+        parameter.name = SoftwareNames.SOFTWARE_televir_report_description_filters
+        parameter.parameter = SoftwareNames.SOFTWARE_televir_report_description_filters_default
+        parameter.type_data = Parameter.PARAMETER_multiple_choice
+        parameter.software = software
+        parameter.sample = sample
+        parameter.union_char = " "
+        parameter.can_change = True
+        parameter.is_to_run = True
+        parameter.sequence_out = 3
+        parameter.description = (
+            "Explicit description filters to use for mapping. defaults for viruses, bacteria, probes."
+        )
+        vect_parameters.append(parameter)
+        
+
 
         return vect_parameters
 

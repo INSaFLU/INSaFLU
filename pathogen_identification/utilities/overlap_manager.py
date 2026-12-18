@@ -1,12 +1,9 @@
 import itertools as it
 import logging
 import os
-import re as _re
-import shutil
 import subprocess
 import tempfile
-from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
@@ -16,15 +13,13 @@ import seaborn as sns
 from Bio import Phylo
 from Bio.Phylo.TreeConstruction import DistanceMatrix, DistanceTreeConstructor
 from scipy.spatial.distance import pdist, squareform
-from scipy.stats import entropy as scipy_entropy
 
 from pathogen_identification.utilities.clade_objects import Clade, CladeFilter
 from pathogen_identification.utilities.phylo_tree import PhyloTreeManager
+
 ## pairwise matrix by individual reads
 
-from collections import Counter
 
-import numpy as np
 
 
 def shannon_diversity(proportions: list[float]) -> float:
@@ -155,28 +150,6 @@ def very_similar_groups_from_dataframe(
     ]
 
     return clusters
-
-
-def clade_private_proportions_old(read_profile_matrix_filtered, leaves: list) -> float:
-    """ """
-    group = read_profile_matrix_filtered.loc[leaves]
-    group_sum = group.sum(axis=0)
-    group_sum_as_bool = group_sum > 0
-    group_sum_as_bool_list = group_sum_as_bool.tolist()
-
-    group_reads = read_profile_matrix_filtered.iloc[:, group_sum_as_bool_list]
-
-    group_reads_sum_all = group_reads.sum(axis=0)
-    group_reads_sum_group = group_reads.loc[leaves].sum(axis=0)
-    group_reads_sum_group = group_reads_sum_group.fillna(0)
-
-    read_proportions = group_reads_sum_group / group_reads_sum_all
-    read_proportions = read_proportions.fillna(0)
-
-    # proportion of reads in group that are private
-    proportion_private = read_proportions.sum() / len(read_proportions)
-
-    return proportion_private
 
 
 def clade_private_proportions(
@@ -1478,8 +1451,6 @@ class ReadOverlapManager(MappingResultsParser):
     ) -> Tuple[Optional[bool], float]:
         try:
             client = self._ml_client() 
-            print(f"Using ML model: {model_type}")
-            print(features)
             result = client.predict_composition_stop_traversal(features, model=model_type)
             return bool(result["stop_traversal"]), float(result.get("probability", 0.0))
         except Exception:
@@ -1570,8 +1541,10 @@ class ReadOverlapManager(MappingResultsParser):
         print(f"Predicted stop traversal: {stop} with probability {prob}")
 
         if stop is None:
-            raise RuntimeError("ML API unavailable and no fallback model provided.")
-
+            self.logger.error(f"ML API unavailable, falling back to fixed traversal for clade {clade.name}")
+            self._traverse_with_fixed(clade, accid_df, results)
+            return results
+            
         best_taxid = self._best_taxid_for_leaves(leaves)
 
         if stop or clade.is_terminal():
@@ -1602,7 +1575,8 @@ class ReadOverlapManager(MappingResultsParser):
 
     def predict_clades_composition(self, model_type: str) -> pd.DataFrame:
         accid_df = self._get_accid_statistics()
-        from pathogen_identification.modules.metadata_handler import RunMetadataHandler
+        from pathogen_identification.modules.metadata_handler import \
+            RunMetadataHandler
         accid_df['taxid'] = accid_df['accid'].apply(lambda x: RunMetadataHandler.get_accid_taxid(x) if pd.notnull(x) else None)
         accid_df['family'] = accid_df['taxid'].apply(lambda x: RunMetadataHandler._get_taxid_taxonomy(x, 'family') if pd.notnull(x) else None)
         accid_df['order'] = accid_df['taxid'].apply(lambda x: RunMetadataHandler._get_taxid_taxonomy(x, 'order') if pd.notnull(x) else None)

@@ -39,7 +39,12 @@ urlpatterns = [
         name="teleflu_workflow_igv",
     ),
     path(
-        "teleflu_mapping_files/<int:pk>",
+        "teleflu_project/teleflu_excized_igv/<int:pk>",
+        PIviews.TelefluExcizedMappingIGV.as_view(),
+        name="teleflu_excized_igv",
+    ),
+    path(
+        "teleflu_project/teleflu_mapping_files/<int:pk>",
         PIviews.get_mapping_bams_zip,
         name="teleflu_mapping_files",
     ),
@@ -61,7 +66,7 @@ urlpatterns = [
     path(
         "map-teleflu-workflow-samples",
         PIajax_views.map_teleflu_workflow_samples,
-        name="map_workflow_to_samples",
+        name="map_workflow_to_reference",
     ),
     re_path(
         r"teleflu-televir-connect",
@@ -144,6 +149,11 @@ urlpatterns = [
         name="create_user_project_tag",
     ),
     re_path(
+        r"delete_tag",
+        PIajax_views.delete_project_tag,
+        name="delete_project_tag",
+    ),
+    re_path(
         r"project_tag_candidates",
         PIajax_views.possible_project_tags,
         name="project_tag_candidates"
@@ -152,6 +162,21 @@ urlpatterns = [
         r"assign_tag_to_project",
         PIajax_views.assign_tag_to_project,
         name="assign_tag_to_project",
+    ),
+    path(
+        "remove_tag_from_project",
+        PIajax_views.remove_tag_from_project,
+        name="remove_user_project_tag",
+    ),
+    re_path(
+        r"taxon_dashboard/search",
+        PIajax_views.search_taxon_dashboard,
+        name="taxon_dashboard_search",
+    ),
+    re_path(
+        r"taxon_dashboard",
+        PIajax_views.get_taxon_dashboard,
+        name="taxon_dashboard",
     ),
     re_path(
         r"add_panels_to_project",
@@ -234,14 +259,14 @@ urlpatterns = [
         name="create_teleflu_reference",
     ),
     path(
-        "Refereces/igv_teleflu_references",
-        PIajax_views.teleflu_igv_create,
-        name="create_teleflu_igv_reference",
-    ),
-    path(
         "Projects/televir_project_create",
         PIajax_views.create_teleflu_project,
         name="create_teleflu_project",
+    ),
+    path(
+        "Projects/teleflu_reference_maps",
+        PIajax_views.get_teleflu_reference_maps,
+        name="get_teleflu_reference_maps",
     ),
     path(
         "Projects/query_teleflu_project",
@@ -385,7 +410,7 @@ urlpatterns = [
     ),
     path(
         "ajax/submit_sample_metagenomics_televir",
-        PIajax_views.submit_sample_metagenomics_televir,
+        PIajax_views.submit_sample_televir_combined_mapping,
         name="deploy_metagenomics_televir_project_sample",
     ),
     path(
@@ -432,6 +457,11 @@ urlpatterns = [
         "ajax/kill_televir_project_sample",
         PIajax_views.kill_televir_project_all_sample,
         name="kill_all_televir_project_sample",
+    ),  ## remove a televir project
+    path(
+        "ajax/kill_teleflu_workflow",
+        PIajax_views.kill_televir_project_focus,
+        name="kill_teleflu_workflow",
     ),  ## remove a televir project
     path(
         "ajax/deploy_televir_map",

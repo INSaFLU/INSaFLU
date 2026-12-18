@@ -63,9 +63,8 @@ class Command(BaseCommand):
             ),
         )
 
-        if process.exists():
+        if process.filter(is_running = True).exists():
             process = process.first()
-
             print(f"Process {process.pk} has been submitted")
 
         else:

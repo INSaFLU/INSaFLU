@@ -20,6 +20,7 @@ from pkg_resources import packaging
 from constants.constants import Constants
 from constants.constants import \
     Televir_Directory_Constants as Televir_Directories
+from constants.constants_taxonomy import TaxonConstants
 from managing_files.models import Project as InsaFluProject
 from managing_files.models import Reference as InsaFluReference
 from managing_files.models import Sample
@@ -27,8 +28,8 @@ from pathogen_identification.constants_settings import \
     ConstantsSettings as PICS
 from pathogen_identification.data_classes import IntermediateFiles
 from settings.constants_settings import ConstantsSettings as CS
-from constants.constants_taxonomy import TaxonConstants
 from utils.utils import PathUtils
+
 # Create your models here.
 
 no_space_validator = RegexValidator(
@@ -102,6 +103,8 @@ class Projects(models.Model):
         default=settings.APP_VERSION_NUMBER, max_length=10
     )
 
+    is_profile = models.BooleanField(default=False)
+
     @property
     def is_up_to_date(self):
         return packaging.version.parse(self.updated_version) >= packaging.version.parse(
@@ -129,11 +132,74 @@ class Projects(models.Model):
         project_samples = PIProject_Sample.objects.filter(project=self)
         samples = [project_sample.sample.pk for project_sample in project_samples]
         return samples
+    
+    @property
+    def render_queued_processes(self):
+        """
+        return number of queued processes in this project"""
+
+        queued = ParameterSet.objects.filter(
+            project=self, sample__sample__is_deleted=False, status=ParameterSet.STATUS_QUEUED
+        ).count()
+
+        mapping_runs = RunMain.objects.filter(
+            project=self,
+            run_type=RunMain.RUN_TYPE_MAP_REQUEST,
+            status=RunMain.STATUS_PREP,
+            parameter_set__status=ParameterSet.STATUS_PROXIED,
+        ).count()
+
+        queued += mapping_runs
+
+        return queued
+    
+
+    @property
+    def render_running_processes(self):
+        """
+        return number of running processes in this project"""
+
+        parameter_sets = ParameterSet.objects.filter(
+            project=self, sample__sample__is_deleted=False, status=ParameterSet.STATUS_RUNNING
+        ).count()
+        return parameter_sets
+    
+    @property
+    def render_finished_processes(self):
+        """
+        return number of finished processes in this project"""
+
+        parameter_sets = ParameterSet.objects.filter(
+            project=self, sample__sample__is_deleted=False, status=ParameterSet.STATUS_FINISHED
+        ).count()
+    
+        return parameter_sets
+
+    @property
+    def render_processes(self):
+        return (
+            f"{self.render_running_processes} / "
+            f"{self.render_queued_processes} / "
+            f"{self.render_finished_processes}"
+        )
+
+
+
 
 class ProjectTag(models.Model):
     name = models.CharField(max_length=100, db_index=True, blank=False, null=False)
+    description = models.CharField(max_length=300, blank=True, default="")
     owner = models.ForeignKey(User, on_delete=models.CASCADE, blank=True, null=True)
     is_deleted = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "name"],
+                condition=models.Q(is_deleted=False),
+                name="unique_active_projecttag_owner_name",
+            )
+        ]
 
     def __str__(self):
         return self.name
@@ -142,6 +208,14 @@ class ProjectTagAssignment(models.Model):
     tag = models.ForeignKey(ProjectTag, on_delete=models.CASCADE)
     project = models.ForeignKey(Projects, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tag", "project"],
+                name="unique_projecttagassignment_tag_project",
+            )
+        ]
 
 
 class SoftwareTree(models.Model):
@@ -195,7 +269,7 @@ class SoftwareTree(models.Model):
         leaves = SoftwareTreeNode.objects.filter(software_tree=self, node_place=SoftwareTreeNode.LEAF_node)
         if not leaves.exists():
             return 0
-        max_index = leaves.aggregate(models.Max('index'))['index__max']
+        max_index = leaves.aggregate(models.Max('tree_index'))['tree_index__max']
         return max_index + 1
 
 class SoftwareTreeNode(models.Model):
@@ -426,6 +500,56 @@ class PIProject_Sample(models.Model):
         if os.path.exists(self.media_dir):
             return self.media_dir
         return None
+
+    @property
+    def render_queued_processes(self):
+        """
+        return number of queued processes in this project"""
+
+        queued = ParameterSet.objects.filter(
+            sample=self, sample__sample__is_deleted=False, status=ParameterSet.STATUS_QUEUED
+        ).count()
+
+        mapping_runs = RunMain.objects.filter(
+            sample=self,
+            run_type=RunMain.RUN_TYPE_MAP_REQUEST,
+            status=RunMain.STATUS_PREP,
+            parameter_set__status=ParameterSet.STATUS_PROXIED,
+        ).count()
+
+        queued += mapping_runs
+
+        return queued
+    
+
+    @property
+    def render_running_processes(self):
+        """
+        return number of running processes in this project"""
+
+        parameter_sets = ParameterSet.objects.filter(
+            sample=self, sample__sample__is_deleted=False, status=ParameterSet.STATUS_RUNNING
+        ).count()
+        return parameter_sets
+    
+    @property
+    def render_finished_processes(self):
+        """
+        return number of finished processes in this project"""
+
+        parameter_sets = ParameterSet.objects.filter(
+            sample=self, sample__sample__is_deleted=False, status=ParameterSet.STATUS_FINISHED
+        ).count()
+    
+        return parameter_sets
+
+    @property
+    def render_processes(self):
+        return (
+            f"{self.render_running_processes} / "
+            f"{self.render_queued_processes} / "
+            f"{self.render_finished_processes}"
+        )
 
 
 
@@ -672,6 +796,13 @@ class RunMain(models.Model):
     RUN_TYPE_PANEL_MAPPING = 5
     RUN_TYPE_CONTROL_MAPPING = 6
 
+    RUN_TYPE_MAPPINGS = [
+        RUN_TYPE_MAP_REQUEST,
+        RUN_TYPE_COMBINED_MAPPING,
+        RUN_TYPE_PANEL_MAPPING,
+        RUN_TYPE_CONTROL_MAPPING,
+    ]
+
     STATUS_DEFAULT = 0
     STATUS_PREP = 1
     STATUS_ERROR = 2
@@ -754,12 +885,11 @@ class RunMain(models.Model):
         max_length=100, blank=True, null=True
     )  # reads after processing
 
-    reads_proc_percent = models.CharField(
+    reads_proc_percent = models.FloatField(
         max_length=100, blank=True, null=True
     )  # percent of reads after processing
 
-    assembly_performed = models.CharField(
-        max_length=10, blank=True, null=True
+    assembly_performed = models.BooleanField(blank=True, null=True
     )  # assembly method if any
     assembly_method = models.CharField(
         max_length=50, blank=True, null=True
@@ -965,6 +1095,12 @@ class RunReadsRegister(models.Model):
     enriched_reads_r2 = models.CharField(
         max_length=1000, blank=True, null=True
     )  # enriched reads
+    enriched_excluded_reads_r1 = models.CharField(
+        max_length=1000, blank=True, null=True
+    )  # enriched excluded reads
+    enriched_excluded_reads_r2 = models.CharField(
+        max_length=1000, blank=True, null=True
+    )  # enriched excluded reads
 
     depleted_reads_r1 = models.CharField(
         max_length=1000, blank=True, null=True
@@ -972,6 +1108,12 @@ class RunReadsRegister(models.Model):
     depleted_reads_r2 = models.CharField(
         max_length=1000, blank=True, null=True
     )  # depleted reads
+    depleted_excluded_reads_r1 = models.CharField(
+        max_length=1000, blank=True, null=True
+    )  # depleted excluded reads
+    depleted_excluded_reads_r2 = models.CharField(
+        max_length=1000, blank=True, null=True
+    )  # depleted excluded reads
 
 
 class TelevirRunQC(models.Model):
@@ -1213,6 +1355,7 @@ class RawReference(models.Model):
     STATUS_MAPPING = 2
     STATUS_FAIL = 3
     STATUS_MISSING = 4
+    STATUS_MAPPING_REQUESTED = 5
 
     STATUS_CHOICES = (
         (STATUS_MAPPED, "Mapped"),
@@ -1318,6 +1461,11 @@ class MetaReference(models.Model):
         Projects, on_delete=models.CASCADE, blank=True, null=True
     )
     file_path = models.CharField(max_length=300, blank=True, null=True)
+    source_reference_maps = models.ManyToManyField(
+        "ReferenceSourceFileMap",
+        blank=True,
+        related_name="meta_references",
+    )
 
     def __str__(self):
         return self.description
@@ -1328,12 +1476,16 @@ class MetaReference(models.Model):
         return [ref_map.raw_reference for ref_map in ref_maps]
 
     @property
+    def display_description(self):
+        return self.description or self.description_first
+
+    @property
     def taxids(self):
         return [ref.taxid for ref in self.references]
 
     @property
     def taxids_str(self):
-        return "_".join(self.taxids)
+        return "_".join(dict.fromkeys(self.taxids))
 
     @property
     def accids(self):
@@ -1466,12 +1618,10 @@ class TeleFluProject(models.Model):
 
     @property
     def nsamples(self):
-
         return TeleFluSample.objects.filter(teleflu_project=self).count()
 
     @property
     def nworkflows(self):
-
         return TelefluMapping.objects.filter(teleflu_project=self).count()
 
     @property
@@ -1505,8 +1655,22 @@ class TelefluMapping(models.Model):
 
     @property
     def mapping_directory(self):
+        if self.leaf is None:
+            raise ValueError("Leaf is not set for this TelefluMapping instance.")
+        if self.teleflu_project is None:
+            raise ValueError("TelefluProject is not set for this TelefluMapping instance.")
         return os.path.join(
             self.teleflu_project.project_teleflu_directory, str(self.leaf.id_str)
+        )
+    
+    @property
+    def excise_directory(self):
+        if self.leaf is None:
+            raise ValueError("Leaf is not set for this TelefluMapping instance.")
+        if self.teleflu_project is None:
+            raise ValueError("TelefluProject is not set for this TelefluMapping instance.")
+        return os.path.join(
+            self.teleflu_project.project_teleflu_directory, str(self.leaf.id_str), "excision"
         )
 
     @property
@@ -1700,7 +1864,55 @@ class TelefluMappedSample(models.Model):
     )
 
 
+class TeleFluMappingExcized(models.Model):
 
+    teleflu_mapping = models.ForeignKey(
+        TelefluMapping, on_delete=models.CASCADE, blank=True, null=True
+    )
+    excized_reference = models.FilePathField(
+        path=PICS.media_directory, blank=True, null=True, max_length=1500
+    )
+
+    excized_reference_index = models.FilePathField(
+        path=PICS.media_directory, blank=True, null=True, max_length=1500
+    )
+
+    coverage_intervals = models.FilePathField(
+        path=PICS.media_directory, blank=True, null=True, max_length=1500
+    )
+
+    contigs_kept = models.FilePathField(
+        path=PICS.media_directory, blank=True, null=True, max_length=1500
+    )
+
+    vcf_file = models.FilePathField(
+        path=PICS.media_directory, blank=True, null=True, max_length=1500
+    )
+
+    is_successful = models.BooleanField(default=False)
+
+    
+class TeleFluExcizedBam(models.Model):
+
+    teleflu_mapping_excized = models.ForeignKey(
+        TeleFluMappingExcized, on_delete=models.CASCADE, blank=True, null=True
+    )
+
+    teleflu_sample = models.ForeignKey(
+        TeleFluSample, on_delete=models.CASCADE, blank=True, null=True
+    )
+
+    excized_vcf = models.FilePathField(
+        path=PICS.media_directory, blank=True, null=True, max_length=1500
+    )
+
+    excized_bam = models.FilePathField(
+        path=PICS.media_directory, blank=True, null=True, max_length=1500
+    )
+
+    excized_bam_index = models.FilePathField(
+        path=PICS.media_directory, blank=True, null=True, max_length=1500
+    )
 
 
 class ReferenceTaxid(models.Model):
@@ -1763,6 +1975,11 @@ class ReferenceSourceFile(models.Model):
     is_deleted = models.BooleanField(default=False)
     creation_date = models.DateTimeField(auto_now_add=True, blank=True, null=True)
     is_cache = models.BooleanField(default=False)
+    accession_version = models.CharField(max_length=100, blank=True, null=True)
+    accession_fingerprint = models.CharField(max_length=64, blank=True, null=True)
+    accession_state = models.CharField(max_length=32, blank=True, null=True)
+    accession_source_url = models.TextField(blank=True, null=True)
+    accession_updated_at = models.DateTimeField(blank=True, null=True)
 
     def __str__(self):
         return f"{self.file}"
@@ -2232,7 +2449,7 @@ class ReportAggregate(models.Model):
     max_coverage = models.FloatField(blank=True, null=True)
     max_windows_covered = models.FloatField(blank=True, null=True)
 
-    shared_proportion_threshold = models.FloatField(blank=True, null=True)
+    _shared_proportion_threshold = models.FloatField(blank=True, null=True)
     tree_plot_path = models.CharField(max_length=200, blank=True, null=True)
     tree_plot_exists = models.BooleanField(default=False)
 
@@ -2247,19 +2464,42 @@ class ReportAggregate(models.Model):
     sort_performed = models.BooleanField(default=False)
 
     @property
+    def report_groups(self):
+        return ReportGroup.objects.filter(aggregator=self)
+    
+    @property
+    def shared_proportion_threshold(self):
+        if self._shared_proportion_threshold is None:
+            return 0.5
+        return self._shared_proportion_threshold
+
+    @property
     def reports_analyzed(self):
         return [
             report for group in self.report_groups.all() for report in group.reports.all()
         ]
-
 
     @property
     def n_reports_analyzed(self):
         return sum(
             group.reports.all().count() for group in self.report_groups.all()
         )
+    
+    @property
+    def private_reads_available(self):
+        return any(
+            group.private_reads_available for group in self.report_groups.all()
+        )
+
+    @property
+    def clade_heatmap_json(self):
+        import json
+        return json.dumps(self.overlap_heatmap_json) if self.overlap_heatmap_path else None
+
 
 from dataclasses import dataclass
+
+
 @dataclass
 class TaxonEmpty: 
     name: str = "None"
@@ -2404,6 +2644,29 @@ class RawReferenceCompoundModel(models.Model):
             return ", ".join(
                 [str(run.parameter_set.leaf.tree_index) for run in self.runs.all()]
             )
+
+
+class ViralHostAssociation(models.Model):
+    """
+    Viral taxid -> host association from NCBI Virus metadata (GenBank /host).
+    Submission metadata, not a verified host range.
+    One row per distinct (virus, host taxid, host name, lab host) combination.
+    """
+
+    virus_taxid = models.IntegerField(db_index=True)
+    virus_name = models.CharField(max_length=255, blank=True, null=True)
+    host_taxid = models.IntegerField(blank=True, null=True, db_index=True)
+    host_name = models.CharField(max_length=255, blank=True, null=True)
+    lab_host = models.CharField(max_length=255, blank=True, null=True)
+    accession_count = models.IntegerField(default=0)
+    date_created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("virus_taxid", "host_taxid", "host_name", "lab_host")
+        ordering = ["virus_taxid", "host_name"]
+
+    def __str__(self):
+        return f"{self.virus_taxid} - {self.host_name} ({self.host_taxid})"
 
 
 class ReferenceContigs(models.Model):

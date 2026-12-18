@@ -7,13 +7,15 @@ from Bio import SeqIO
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.files.temp import NamedTemporaryFile
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.db.models.query import QuerySet
 from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
-from django.db.models.query import QuerySet
 
 from constants.constants import Constants, FileType, TypePath
 from fluwebvirus.settings import BASE_DIR, STATIC_ROOT, STATIC_URL
@@ -28,10 +30,11 @@ from pathogen_identification.models import (FinalReport, ParameterSet,
                                             ReferenceSourceFileMap, RunMain,
                                             SoftwareTreeNode, TelefluMapping,
                                             TeleFluProject, TeleFluSample)
-from pathogen_identification.tables import ReferenceSourceTable
+from pathogen_identification.tables import (
+    ReferenceSourceTable, TeleFluReferenceMapTable)
 from pathogen_identification.utilities.reference_utils import (
     check_file_reference_submitted, check_user_reference_exists,
-    create_combined_reference)
+    create_combined_reference_from_maps)
 from pathogen_identification.utilities.televir_bioinf import TelevirBioinf
 from pathogen_identification.utilities.televir_parameters import \
     TelevirParameters
@@ -39,10 +42,16 @@ from pathogen_identification.utilities.utilities_general import \
     get_services_dir
 from pathogen_identification.utilities.utilities_pipeline import (
     SoftwareTreeUtils, Utils_Manager)
+from pathogen_identification.utilities.taxon_dashboard import (
+    build_taxon_dashboard, resolve_project_tag_id,
+    search_taxa_by_description, search_taxa_by_taxon_name)
 from pathogen_identification.utilities.utilities_views import (
     RawReferenceUtils, ReportSorter, SampleReferenceManager,
     set_control_reports)
-from pathogen_identification.views import inject__added_references
+from pathogen_identification.views import (
+    inject__added_references,
+    inject_references as inject_references_views,
+)
 from settings.constants_settings import ConstantsSettings as CS
 from settings.default_software_project_sample import DefaultProjectSoftware
 from utils.process_SGE import ProcessSched
@@ -92,9 +101,10 @@ def get_project_checked_boxes(request, project_pk):
 
 @login_required
 @require_POST
-def submit_sample_metagenomics_televir(request):
+def submit_sample_televir_combined_mapping(request):
+    data = {"is_ok": False, "is_deployed": False, "no_references": False}
+
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        data = {"is_ok": False, "is_deployed": False, "no_references": False}
 
         process_SGE = ProcessSched()
 
@@ -103,9 +113,6 @@ def submit_sample_metagenomics_televir(request):
 
         user = sample.project.owner
         project = sample.project
-
-        ####
-        ####
 
         software_utils = SoftwareTreeUtils(user, project, sample=sample)
         runs_to_deploy = software_utils.check_runs_to_submit_metagenomics_sample(sample)
@@ -137,8 +144,8 @@ def submit_sample_metagenomics_televir(request):
             print(e)
             data["is_deployed"] = False
 
-        data["is_ok"] = True
-        return JsonResponse(data)
+    data["is_ok"] = True
+    return JsonResponse(data)
 
 
 @login_required
@@ -277,11 +284,11 @@ def deploy_remap(
                 references_mapped_dict[added_reference.accid].extend(
                     list(ref_workflows)
                 )
-            else:
+            elif added_reference.accid is not None:
                 references_mapped_dict[added_reference.accid] = list(ref_workflows)
 
-    software_utils = SoftwareTreeUtils(user, project, sample=sample)
-    runs_to_deploy, workflow_deployed_dict = (
+    software_utils = SoftwareTreeUtils(user, sample.project, sample=sample)
+    runs_to_deploy, _workflow_deployed_dict = (
         software_utils.check_runs_to_submit_mapping_only(sample)
     )
 
@@ -290,97 +297,92 @@ def deploy_remap(
 
     try:
 
-        if len(runs_to_deploy) > 0:
-            deployed = 0
-            deployed_refs = {
-                sample: {
-                    leaf: {"deployed": [], "not_deployed": []}
-                    for leaf in runs_to_deploy[sample]
-                }
-                for sample in runs_to_deploy
-            }
-            for sample, leaves_to_deploy in runs_to_deploy.items():
+        deployed = 0
+        deployed_refs = {
+            leaf: {"deployed": [], "not_deployed": []}
+                for leaf in runs_to_deploy[sample]
+        }
+        leaves_to_deploy = runs_to_deploy.get(sample, [])
 
-                reference_utils = RawReferenceUtils(sample)
+        reference_utils = RawReferenceUtils(sample)
 
-                count_references = (
-                    reference_utils.query_sample_compound_references_regressive()
-                )
+        count_references = (
+            reference_utils.query_sample_compound_references_regressive()
+        )
 
-                if count_references.exists() is False:
-                    continue
+        if count_references.exists() is False:
+            return data
 
-                for leaf in leaves_to_deploy:
+        for leaf in leaves_to_deploy:
 
-                    references_added = []
-                    references_to_add: List[RawReference] = []
+            references_added = []
+            references_to_add: List[RawReference] = []
 
-                    for reference_id in reference_id_list:
-                        reference = RawReference.objects.get(pk=int(reference_id))
-                        if reference.accid in references_mapped_dict:
-                            if leaf.pk in references_mapped_dict[reference.accid]:
-                                deployed_refs[sample][leaf]["not_deployed"].append(
-                                    reference.accid
-                                )
-                                continue
-
-                        references_to_add.append(reference)
-                        reference.save()
-
-                        references_added.append(reference.accid)
-
-                    for added_reference in added_references:
-                        if added_reference.accid in references_mapped_dict:
-                            if (
-                                leaf.index
-                                in references_mapped_dict[added_reference.accid]
-                            ):
-                                deployed_refs[sample][leaf]["not_deployed"].append(
-                                    added_reference.accid
-                                )
-                                continue
-                        added_reference.pk = None
-
-                        references_to_add.append(added_reference)
-                        references_added.append(added_reference.accid)
-
-                    if len(references_added) == 0:
+            for reference_id in reference_id_list:
+                reference = RawReference.objects.get(pk=int(reference_id))
+                if reference.accid in references_mapped_dict:
+                    if leaf.pk in references_mapped_dict[reference.accid]:
+                        deployed_refs[leaf]["not_deployed"].append(
+                            reference.accid
+                        )
                         continue
 
-                    mapping_run = reference_manager.mapping_request_run_from_leaf(leaf)
-                    for reference in references_to_add:
-                        reference.pk = None
-                        reference.run = mapping_run
-                        reference.save()
+                references_to_add.append(reference)
+                reference.save()
 
-                    taskID = process_SGE.set_submit_televir_sample_metagenomics(
-                        user=user,
-                        sample_pk=sample.pk,
-                        leaf_pk=leaf.pk,
-                        mapping_request=True,
-                        map_run_pk=mapping_run.pk,
-                    )
-                    deployed += 1
-                    deployed_refs[sample][leaf]["deployed"] = references_added
+                references_added.append(reference.accid)
 
-            data["is_deployed"] = True
-            message = f"Sample {sample.name}, deployed {deployed} run{['', 's'][int(deployed != 1)]}. "
-            total_runs_deployed = 0
+            for added_reference in added_references:
+                if added_reference.accid in references_mapped_dict:
+                    if (
+                        leaf.index
+                        in references_mapped_dict[added_reference.accid]
+                    ):
+                        deployed_refs[leaf]["not_deployed"].append(
+                            added_reference.accid
+                        )
+                        continue
+                added_reference.pk = None
 
-            for sample, leaves_to_deploy in runs_to_deploy.items():
-                for leaf in leaves_to_deploy:
-                    if len(deployed_refs[sample][leaf]["deployed"]) > 0:
-                        message += f"Leaf {leaf.tree_index}, deployed references: {', '.join(deployed_refs[sample][leaf]['deployed'])}. "
-                        total_runs_deployed += 1
+                references_to_add.append(added_reference)
+                references_added.append(added_reference.accid)
 
-                    if len(deployed_refs[sample][leaf]["not_deployed"]) > 0:
-                        message += f"References: {', '.join(deployed_refs[sample][leaf]['not_deployed'])} already mapped for Leaf {leaf.tree_index}. "
+            if len(references_added) == 0:
+                continue
 
-            if total_runs_deployed == 0:
-                data["is_deployed"] = False
+            mapping_run = reference_manager.mapping_request_run_from_leaf(leaf)
+            for reference in references_to_add:
+                reference.pk = None
+                reference.run = mapping_run
+                reference.save()
 
-            data["message"] = message
-            data["is_ok"] = True
+            _taskID = process_SGE.set_submit_televir_sample_metagenomics(
+                user=user,
+                sample_pk=sample.pk,
+                leaf_pk=leaf.pk,
+                mapping_request=True,
+                map_run_pk=mapping_run.pk,
+            )
+            deployed += 1
+            deployed_refs[leaf]["deployed"] = references_added
+
+        data["is_deployed"] = True
+        message = f"Sample {sample.name}, deployed {deployed} run{['', 's'][int(deployed != 1)]}. "
+        total_runs_deployed = 0
+
+        for leaf in leaves_to_deploy:
+            if len(deployed_refs[leaf]["deployed"]) > 0:
+                message += f"Leaf {leaf.tree_index}, deployed references: {', '.join(deployed_refs[leaf]['deployed'])}. "
+                total_runs_deployed += 1
+
+            if len(deployed_refs[leaf]["not_deployed"]) > 0:
+                message += f"References: {', '.join(deployed_refs[leaf]['not_deployed'])} already mapped for Leaf {leaf.tree_index}. "
+
+        if total_runs_deployed == 0:
+            data["is_deployed"] = False
+
+        data["message"] = message
+        data["is_ok"] = True
 
     except Exception as e:
         print(e)
@@ -612,6 +614,7 @@ def submit_samples_mapping_panels(request):
                 reference_manager = SampleReferenceManager(sample)
 
                 software_utils = SoftwareTreeUtils(user, project, sample=sample)
+                
                 runs_to_deploy, _ = (
                     software_utils.check_runs_to_submit_mapping_only(sample)
                 )
@@ -897,9 +900,10 @@ def submit_televir_project_sample(request):
     """
     submit a new sample to televir project
     """
+    data = {"is_ok": False, "is_deployed": False}
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         try:
-            data = {"is_ok": False, "is_deployed": False}
+            
             process_SGE = ProcessSched()
             user = request.user
 
@@ -942,7 +946,8 @@ def submit_televir_project_sample(request):
             data["is_deployed"] = False
         print(data)
         data["is_ok"] = True
-        return JsonResponse(data)
+
+    return JsonResponse(data)
 
 
 @login_required
@@ -1212,7 +1217,6 @@ def kill_televir_project_tree_sample(request):
 
         sample_id = int(request.POST["sample_id"])
         sample = PIProject_Sample.objects.get(id=int(sample_id))
-        project = Projects.objects.get(id=int(sample.project.pk))
 
         runs_params = ParameterSet.objects.filter(
             sample=sample,
@@ -1228,9 +1232,20 @@ def kill_televir_project_tree_sample(request):
 
                 if single_run_param.status == ParameterSet.STATUS_RUNNING:
                     single_run_param.delete_run_data()
+                
+                single_run_param.status = ParameterSet.STATUS_KILLED
+                single_run_param.save()
+
+                runs = RunMain.objects.filter(
+                    sample=sample, parameter_set=single_run_param,
+                    status__in=[RunMain.STATUS_RUNNING, RunMain.STATUS_QUEUED]
+                )
+                for run in runs:
+                    run.status = RunMain.STATUS_KILLED
+                    run.save()
 
                 process_SGE.kill_televir_process_controler_samples(
-                    user.pk, project.pk, sample.pk, single_run_param.leaf.pk
+                    user.pk, sample.pk, single_run_param.leaf.pk
                 )
                 killed += 1
 
@@ -1253,8 +1268,48 @@ def kill_televir_project_tree_sample(request):
             data["is_deployed"] = True
 
         data["is_ok"] = True
-        print(data)
         return JsonResponse(data)
+
+
+@login_required
+@require_POST
+def kill_televir_project_focus(request):
+    data = {"is_ok": False, "is_deployed": False}
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+
+        process_SGE = ProcessSched()
+        user = request.user
+        from pathogen_identification.models import TelefluMapping
+        teleflu_mapping_id = int(request.POST["teleflu_mapping_id"])
+        teleflu_mapping = TelefluMapping.objects.get(id=int(teleflu_mapping_id))
+        samples = TeleFluSample.objects.filter(teleflu_project=teleflu_mapping.teleflu_project)
+
+        for sample in samples:
+            project_sample = sample.televir_sample
+            runs = RunMain.objects.filter(
+                sample=project_sample, parameter_set__leaf = teleflu_mapping.leaf,
+                status__in=[RunMain.STATUS_RUNNING, RunMain.STATUS_QUEUED, RunMain.STATUS_PREP]
+            )
+            for run in runs:
+
+                
+                try:
+                    process_SGE.kill_televir_process_controler_samples(
+                        user.pk, project_sample.pk, teleflu_mapping.leaf.pk
+                    )
+                    run.status = RunMain.STATUS_KILLED
+                    run.save()
+                except ProcessControler.DoesNotExist as e:
+                    print(e)
+                    print("ProcessControler.DoesNotExist")
+                    import traceback
+                    traceback.print_exc()
+                    pass
+                    
+            data["is_ok"] = True
+
+    return JsonResponse(data)
+
 
 
 @login_required
@@ -1263,9 +1318,8 @@ def kill_televir_project_all_sample(request):
     """
     kill all processes a sample, set queued to false
     """
-
+    data = {"is_ok": False, "is_deployed": False, "is_empty": True}
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        data = {"is_ok": False, "is_deployed": False, "is_empty": True}
 
         process_SGE = ProcessSched()
         user = request.user
@@ -1298,9 +1352,20 @@ def kill_televir_project_all_sample(request):
 
                     if single_run_param.status == ParameterSet.STATUS_RUNNING:
                         single_run_param.delete_run_data()
+                    
+                    single_run_param.status = ParameterSet.STATUS_KILLED
+                    single_run_param.save()
+
+                    runs = RunMain.objects.filter(
+                        sample=sample, parameter_set=single_run_param,
+                        status__in=[RunMain.STATUS_RUNNING, RunMain.STATUS_QUEUED]
+                    )
+                    for run in runs:
+                        run.status = RunMain.STATUS_KILLED
+                        run.save()
 
                     process_SGE.kill_televir_process_controler_samples(
-                        user.pk, project.pk, sample.pk, single_run_param.leaf.pk
+                        user.pk, sample.pk, single_run_param.leaf.pk
                     )
                     killed += 1
 
@@ -1315,8 +1380,8 @@ def kill_televir_project_all_sample(request):
         if killed > 0:
             data["is_empty"] = False
 
-        data["is_ok"] = True
-        return JsonResponse(data)
+    data["is_ok"] = True
+    return JsonResponse(data)
 
 
 @login_required
@@ -1342,7 +1407,7 @@ def sort_report_projects(request):
                 final_reports = FinalReport.objects.filter(sample=sample)
 
                 report_sorter = ReportSorter(
-                    sample, final_reports, report_layout_params
+                    sample, final_reports, report_layout_params, filter=True
                 )
 
                 if report_sorter.reports_available is False:
@@ -1400,82 +1465,6 @@ def sort_report_sample(request):
             return JsonResponse(data)
 
         data["is_ok"] = True
-        return JsonResponse(data)
-
-
-@login_required
-@require_POST
-def teleflu_igv_create(request):
-    if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        data = {"is_ok": False, "is_deployed": False}
-
-        teleflu_project_pk = int(request.POST["pk"])
-        teleflu_project = TeleFluProject.objects.get(pk=teleflu_project_pk)
-        insaflu_project = teleflu_project.insaflu_project
-
-        ### get reference
-        reference = teleflu_project.reference
-        if reference is None:
-            return JsonResponse(data)
-
-        reference_file = reference.get_reference_fasta(TypePath.MEDIA_ROOT)
-
-        samples = InsafluProjectSample.objects.filter(project=insaflu_project)
-        # samples= [sample.sample for sample in samples]
-        sample_dict = {}
-
-        ### get sample files
-        default_project_software = DefaultProjectSoftware()
-
-        for sample in samples:
-
-            software_mdcg = (
-                default_project_software.get_project_sample_mdcg_software_name(sample)
-            )
-
-            bam_file = sample.get_file_output(
-                TypePath.MEDIA_ROOT, FileType.FILE_BAM, software_mdcg
-            )
-            bam_file_index = sample.get_file_output(
-                TypePath.MEDIA_ROOT,
-                FileType.FILE_BAM_BAI,
-                software_mdcg,
-            )
-            vcf_file = sample.get_file_output(
-                TypePath.MEDIA_ROOT, FileType.FILE_VCF, software_mdcg
-            )
-
-            if bam_file and bam_file_index and vcf_file:
-                sample_dict[sample.sample.pk] = {
-                    "name": sample.sample.name,
-                    "bam_file": bam_file,
-                    "bam_file_index": bam_file_index,
-                    "vcf_file": vcf_file,
-                }
-
-        ### merge vcf files
-        televir_bioinf = TelevirBioinf()
-        vcf_files = [files["vcf_file"] for sample_pk, files in sample_dict.items()]
-        group_vcf = teleflu_project.project_vcf
-        stacked_html = teleflu_project.project_igv_report_media
-
-        os.makedirs(teleflu_project.project_vcf_directory, exist_ok=True)
-
-        merged_success = televir_bioinf.merge_vcf_files(vcf_files, group_vcf)
-
-        try:
-
-            televir_bioinf.create_igv_report(
-                reference_file,
-                vcf_file=group_vcf,
-                tracks=sample_dict,
-                output_html=stacked_html,
-            )
-
-        except Exception as e:
-            print(e)
-            return JsonResponse(data)
-
         return JsonResponse(data)
 
 
@@ -1573,94 +1562,319 @@ def inject_references(references: list, request):
     return data
 
 
+def _validate_teleflu_reference_selection(request, ref_ids_raw):
+    """
+    intent: Validate TeleFlu RawReference selection and return unique-by-accid references in selection order.
+    constraints: ids must be non-empty valid integers resolving to existing RawReference rows in one project owned by request.user; duplicate accids keep the first selected reference.
+    side-effects: reads RawReference and Projects relations.
+    """
+    if len(ref_ids_raw) == 0:
+        return None, None, "is_empty"
+
+    try:
+        ref_ids = [int(x) for x in ref_ids_raw]
+    except (TypeError, ValueError):
+        return None, None, "is_error"
+
+    try:
+        refs_by_id = {
+            ref.pk: ref
+            for ref in RawReference.objects.filter(pk__in=ref_ids).select_related(
+                "run__project", "run__project__owner"
+            )
+        }
+        if any(ref_id not in refs_by_id for ref_id in ref_ids):
+            return None, None, "is_error"
+        refs = [refs_by_id[ref_id] for ref_id in ref_ids]
+    except Exception as e:
+        print(e)
+        return None, None, "is_error"
+
+    first_ref = refs[0]
+    if first_ref.run is None or first_ref.run.project is None:
+        return None, None, "is_error"
+
+    project = first_ref.run.project
+    if project.owner_id != request.user.id or any(
+        ref.run is None or ref.run.project_id != project.pk for ref in refs
+    ):
+        return None, None, "is_error"
+
+    unique_refs = []
+    seen_accids = set()
+    for ref in refs:
+        accid = ref.accid
+        if accid in seen_accids:
+            continue
+        seen_accids.add(accid)
+        unique_refs.append(ref)
+
+    if len(unique_refs) == 0:
+        return None, None, "is_error"
+
+    return unique_refs, project, None
+
+
+def _validate_teleflu_reference_maps(request, map_ids_raw, selected_refs):
+    """
+    intent: Validate selected ReferenceSourceFileMap rows for TeleFlu merging.
+    constraints: maps must be non-empty, good status, public or user-owned, readable on disk, cover every selected accid, and contain exactly one map per accid.
+    side-effects: reads ReferenceSourceFileMap and source file metadata from disk.
+    """
+    if len(map_ids_raw) == 0:
+        return None, "is_empty"
+
+    try:
+        map_ids = [int(x) for x in map_ids_raw]
+    except (TypeError, ValueError):
+        return None, "is_error"
+
+    try:
+        maps_by_id = {
+            reference_map.pk: reference_map
+            for reference_map in ReferenceSourceFileMap.objects.filter(
+                pk__in=map_ids
+            ).select_related(
+                "reference_source", "reference_source_file"
+            )
+        }
+        if any(map_id not in maps_by_id for map_id in map_ids):
+            return None, "is_error"
+        source_maps = [maps_by_id[map_id] for map_id in map_ids]
+    except Exception as e:
+        print(e)
+        return None, "is_error"
+
+    selected_accids = {ref.accid for ref in selected_refs}
+    selected_map_accids = set()
+    for reference_map in source_maps:
+        if reference_map.status != ReferenceSourceFileMap.STATUS_GOOD:
+            return None, "is_error"
+        if (
+            reference_map.reference_source is None
+            or reference_map.reference_source.accid not in selected_accids
+        ):
+            return None, "is_error"
+        accid = reference_map.reference_source.accid
+        if accid in selected_map_accids:
+            return None, "is_error"
+        selected_map_accids.add(accid)
+
+        source_file = reference_map.reference_source_file
+        if source_file is None:
+            return None, "is_error"
+        if source_file.owner_id not in (None, request.user.id):
+            return None, "is_error"
+        filepath = source_file.filepath
+        if not filepath or not os.path.exists(filepath):
+            return None, "is_error"
+
+    if selected_map_accids != selected_accids:
+        return None, "is_error"
+
+    return source_maps, None
+
+
+@login_required
+@csrf_protect
+def get_teleflu_reference_maps(request):
+    """
+    intent: Return available ReferenceSourceFileMap rows and default reference description for the selected TeleFlu references.
+    constraints: request must be XHR with non-empty valid ref_ids owned by request.user in one project; only good-status public/user-owned readable map files are returned.
+    side-effects: reads RawReference, ReferenceSourceFileMap and source file metadata; renders a table HTML fragment.
+    """
+    data = {
+        "is_ok": False,
+        "is_error": False,
+        "is_empty": False,
+        "references_count": 0,
+        "default_description": "",
+        "my_content": "",
+    }
+
+    if request.headers.get("x-requested-with") != "XMLHttpRequest":
+        data["is_error"] = True
+        return JsonResponse(data, status=400)
+
+    refs, project, error_key = _validate_teleflu_reference_selection(
+        request, request.POST.getlist("ref_ids[]")
+    )
+    if error_key is not None:
+        data[error_key] = True
+        return JsonResponse(data)
+
+    accids = [ref.accid for ref in refs if ref.accid]
+    if len(accids) == 0:
+        data["is_error"] = True
+        return JsonResponse(data)
+
+    try:
+        maps = list(
+            ReferenceSourceFileMap.objects.filter(
+                reference_source__accid__in=accids,
+                status=ReferenceSourceFileMap.STATUS_GOOD,
+                reference_source_file__isnull=False,
+            )
+            .filter(
+                Q(reference_source_file__owner__isnull=True)
+                | Q(reference_source_file__owner=request.user)
+            )
+            .select_related("reference_source", "reference_source_file")
+            .order_by(
+                "reference_source__accid",
+                "reference_source__description",
+                "reference_source_file__file",
+            )
+        )
+        maps = [
+            reference_map
+            for reference_map in maps
+            if reference_map.reference_source_file is not None
+            and reference_map.reference_source_file.filepath
+            and os.path.exists(reference_map.reference_source_file.filepath)
+        ]
+    except Exception as e:
+        print(e)
+        data["is_error"] = True
+        return JsonResponse(data)
+
+    default_description = refs[0].description or refs[0].accid or ""
+    data["default_description"] = default_description
+    data["references_count"] = len(maps)
+
+    if len(maps) == 0:
+        data["is_empty"] = True
+        return JsonResponse(data)
+
+    try:
+        data["my_content"] = render_to_string(
+            "pathogen_identification/teleflu_reference_maps_table_only.html",
+            {
+                "reference_maps_table": TeleFluReferenceMapTable(maps),
+                "references_count": len(maps),
+            },
+            request=request,
+        )
+    except Exception as e:
+        print(e)
+        data["is_error"] = True
+        return JsonResponse(data)
+
+    data["is_ok"] = True
+    return JsonResponse(data)
+
+
 @login_required
 @csrf_protect
 def create_teleflu_project(request):
     """
-    create teleflu project
+    intent: Create a TeleFlu project from selected references, selected reference maps and an optional reference description.
+    constraints: request must be XHR; refs, maps and samples must belong to one project owned by request.user; every selected accid must have exactly one readable good-status map; description falls back to first reference description and is limited to 200 chars.
+    side-effects: writes MetaReference/map rows, merged FASTA file, TeleFluProject and TeleFluSample rows inside a DB transaction.
     """
-    if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        data = {"is_ok": False, "is_error": False, "exists": False, "is_empty": False}
+    data = {"is_ok": False, "is_error": False, "exists": False, "is_empty": False}
 
-        ref_ids = request.POST.getlist("ref_ids[]")
+    if request.headers.get("x-requested-with") != "XMLHttpRequest":
+        data["is_error"] = True
+        return JsonResponse(data, status=400)
 
-        def teleflu_project_name_from_refs(ref_ids):
+    refs, project, error_key = _validate_teleflu_reference_selection(
+        request, request.POST.getlist("ref_ids[]")
+    )
+    if error_key is not None:
+        data[error_key] = True
+        return JsonResponse(data)
 
-            refs = [RawReference.objects.get(pk=int(x)) for x in ref_ids]
-            date_now_str = datetime.now().strftime("%Y%m%d")
-            if len(refs) == 0:
-                return "teleflu_project"
+    source_maps, error_key = _validate_teleflu_reference_maps(
+        request, request.POST.getlist("reference_map_ids[]"), refs
+    )
+    if error_key is not None:
+        data[error_key] = True
+        return JsonResponse(data)
 
-            if len(refs) == 1:
-                return f"televir_project_{refs[0].accid}_{date_now_str}"
+    reference_description = (request.POST.get("reference_description") or "").strip()
+    if reference_description == "":
+        reference_description = refs[0].description or refs[0].accid or ""
+    if len(reference_description) > 200:
+        data["is_error"] = True
+        return JsonResponse(data)
 
-            return f"televir_project_multiple_refs_{date_now_str}"
+    def teleflu_project_name_from_refs(refs):
+        date_now_str = datetime.now().strftime("%Y%m%d")
+        if len(refs) == 0:
+            return "teleflu_project"
+        if len(refs) == 1:
+            return f"televir_project_{refs[0].accid}_{date_now_str}"
+        return f"televir_project_multiple_refs_{date_now_str}"
 
-        def teleflu_project_description(ref_ids):
-            if len(ref_ids) == 0:
-                return "teleflu_project"
-            if len(ref_ids) == 1:
-                return "single reference project"
-            return "multiple references project"
+    def teleflu_project_description(refs):
+        if len(refs) == 0:
+            return "teleflu_project"
+        if len(refs) == 1:
+            return "single reference project"
+        return "multiple references project"
 
-        project_name = teleflu_project_name_from_refs(ref_ids)
+    project_name = teleflu_project_name_from_refs(refs)
 
-        first_ref = RawReference.objects.get(pk=int(ref_ids[0]))
+    sample_ids = get_project_checked_boxes(request, project.pk)
+    valid_sample_ids = set(
+        PIProject_Sample.objects.filter(
+            pk__in=sample_ids, project=project, project__owner=request.user
+        ).values_list("pk", flat=True)
+    )
+    if any(int(sample_id) not in valid_sample_ids for sample_id in sample_ids):
+        data["is_error"] = True
+        return JsonResponse(data)
 
-        project = first_ref.run.project
-        sample_ids = get_project_checked_boxes(request, project.pk)
-        date = datetime.now()
+    date = datetime.now()
 
-        try:
-            metareference = create_combined_reference(ref_ids, project_name)
+    try:
+        data["empty_content"] = inject_references_views(
+            [], request, table_type="teleflu_reference"
+        )["my_content"]
+
+        with transaction.atomic():
+            metareference = create_combined_reference_from_maps(
+                refs,
+                source_maps,
+                project_name,
+                description=reference_description,
+            )
 
             if not metareference:
                 data["is_error"] = True
                 return JsonResponse(data)
 
-            try:
-                teleflu_project = TeleFluProject.objects.get(
-                    televir_project=project,
-                    name=project_name,
-                    raw_reference=metareference,
-                    is_deleted=False,
-                )
+            teleflu_project, created = TeleFluProject.objects.get_or_create(
+                televir_project=project,
+                name=project_name,
+                raw_reference=metareference,
+                is_deleted=False,
+                defaults={
+                    "last_change_date": date,
+                    "description": teleflu_project_description(refs),
+                },
+            )
 
-                data["is_ok"] = True
+            if not created:
                 data["exists"] = True
-                data["project_id"] = teleflu_project.pk
-                data["project_name"] = teleflu_project.name
-
-                return JsonResponse(data)
-
-            except TeleFluProject.DoesNotExist:
-
-                teleflu_project = TeleFluProject(
-                    televir_project=project,
-                    name=project_name,
-                    last_change_date=date,
-                    description=teleflu_project_description(ref_ids),
-                    raw_reference=metareference,
-                )
-                teleflu_project.save()
 
             for sample_id in sample_ids:
-                sample = PIProject_Sample.objects.get(pk=int(sample_id))
-                TeleFluSample.objects.create(
+                TeleFluSample.objects.get_or_create(
                     teleflu_project=teleflu_project,
-                    televir_sample=sample,
+                    televir_sample_id=int(sample_id),
                 )
 
             data["is_ok"] = True
             data["project_id"] = teleflu_project.pk
             data["project_name"] = teleflu_project.name
 
-        except Exception as e:
-            print(e)
-            data["is_error"] = True
-            return JsonResponse(data)
-
+    except Exception as e:
+        print(e)
+        data["is_error"] = True
         return JsonResponse(data)
+
+    return JsonResponse(data)
 
 
 @login_required
@@ -1691,7 +1905,7 @@ def query_teleflu_projects(request):
                 tproject_data = {
                     "id": tproj.pk,
                     "samples": tproj.nsamples,
-                    "ref_description": tproj.raw_reference.description_first,
+                    "ref_description": tproj.raw_reference.display_description,
                     "ref_accid": tproj.raw_reference.accids_str,
                     "ref_taxid": tproj.raw_reference.taxids_str,
                     "insaflu_project": False if tproj.insaflu_project is None else True,
@@ -1796,7 +2010,9 @@ from pathogen_identification.models import ProjectTag, ProjectTagAssignment
 @csrf_protect
 def get_user_tags(request):
     """
-    Get all tags for the current user
+    intent: List the current user's active project tags with descriptions.
+    constraints: Requires XMLHttpRequest; only returns tags owned by the requesting user with is_deleted=False.
+    side-effects: none (read-only).
     """
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         data = {"is_ok": False, "tags": []}
@@ -1805,7 +2021,9 @@ def get_user_tags(request):
         tags = ProjectTag.objects.filter(owner=user, is_deleted=False)
 
         for tag in tags:
-            data["tags"].append({"id": tag.id, "name": tag.name})
+            data["tags"].append(
+                {"id": tag.id, "name": tag.name, "description": tag.description}
+            )
 
         data["is_ok"] = True
         return JsonResponse(data)
@@ -1814,64 +2032,98 @@ def get_user_tags(request):
 @csrf_protect
 def get_project_tags(request):
     """
-    Get all tags for a specific project
+    intent: List active tags assigned to an owned project with their descriptions.
+    constraints: Requires XMLHttpRequest; project must belong to the requesting user; soft-deleted tags are excluded.
+    side-effects: none (read-only).
     """
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         data = {"is_ok": False, "tags": []}
 
         user = request.user
         project_id = int(request.POST.get("project_id", 0))
-        project = Projects.objects.filter(id=project_id, owner=user).first()
+        project = Projects.objects.filter(pk=project_id, owner=user).first()
 
         if project:
-            tags = ProjectTagAssignment.objects.filter(project=project).select_related("tag")
+            tags = ProjectTagAssignment.objects.filter(
+                project=project, tag__is_deleted=False
+            ).select_related("tag")
             for tag_assignment in tags:
-                data["tags"].append({"id": tag_assignment.tag.id, "name": tag_assignment.tag.name})
+                tag = tag_assignment.tag
+                data["tags"].append(
+                    {"id": tag.pk, "name": tag.name, "description": tag.description}
+                )
 
             data["is_ok"] = True
         return JsonResponse(data)
 
+@require_POST
 @csrf_protect
-def delete_tag(request):
+def delete_project_tag(request):
     """
-    Delete a tag for the current user
+    intent: Soft-delete a project tag owned by the current user.
+    constraints: Requires POST and XMLHttpRequest; tag must be owned by the requesting user and active.
+    side-effects: Sets ProjectTag.is_deleted=True; existing assignments are left inert.
     """
+    data = {"is_ok": False}
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        data = {"is_ok": False}
-
+        
         user = request.user
-        tag_id = int(request.POST.get("tag_id", 0))
+        tag_id = int(request.POST.get("tag_id", None))
+        if tag_id is None:
+            return JsonResponse(data)
         tag = ProjectTag.objects.filter(id=tag_id, owner=user, is_deleted=False).first()
 
         if tag:
             tag.is_deleted = True
-            tag.save()
+            tag.save(update_fields=["is_deleted"])
             data["is_ok"] = True
 
-        return JsonResponse(data)
+    return JsonResponse(data)
 
 @csrf_protect
 def create_user_project_tag(request):
     """
-    Create a new tag for the current user
+    intent: Create an active project tag for the current user with a unique name per owner.
+    constraints: Requires XMLHttpRequest; name is case-sensitively unique among the owner's active tags; blank names auto-generate the next free "Tag N".
+    side-effects: Inserts a ProjectTag row; returns the created tag or an error message.
     """
 
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         data = {"is_ok": False}
 
         user = request.user
-        tag_name = request.POST.get("name", "").strip()
+        tag_name = (request.POST.get("name") or "").strip()
+        description = (request.POST.get("description") or "").strip()
 
         if tag_name == "":
-            n_user_tags = ProjectTag.objects.filter(owner=user, is_deleted=False).count()
-            tag_name = f"Tag {n_user_tags + 1}"
-            if ProjectTag.objects.filter(name=tag_name, owner=user, is_deleted=False).exists():
-                tag_name = f""
+            n = ProjectTag.objects.filter(owner=user, is_deleted=False).count() + 1
+            while ProjectTag.objects.filter(
+                owner=user, name=f"Tag {n}", is_deleted=False
+            ).exists():
+                n += 1
+            tag_name = f"Tag {n}"
 
-        if tag_name:
-            tag = ProjectTag.objects.create(name=tag_name, owner=user)
-            data["is_ok"] = True
-            data["tag"] = {"id": tag.id, "name": tag.name}
+        if ProjectTag.objects.filter(
+            owner=user, name=tag_name, is_deleted=False
+        ).exists():
+            data["error"] = f"Tag '{tag_name}' already exists"
+            return JsonResponse(data)
+
+        try:
+            with transaction.atomic():
+                tag = ProjectTag.objects.create(
+                    name=tag_name, owner=user, description=description
+                )
+        except IntegrityError:
+            data["error"] = f"Tag '{tag_name}' already exists"
+            return JsonResponse(data)
+
+        data["is_ok"] = True
+        data["tag"] = {
+            "id": tag.id,
+            "name": tag.name,
+            "description": tag.description,
+        }
 
         return JsonResponse(data)
 
@@ -1879,7 +2131,10 @@ def create_user_project_tag(request):
 @csrf_protect
 def possible_project_tags(request):
     """
-    tags not yet assigned to this project"""
+    intent: List active tags owned by the user that are not yet assigned to an owned project.
+    constraints: Requires XMLHttpRequest; project must belong to the requesting user.
+    side-effects: none (read-only).
+    """
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         data = {"is_ok": False, "tags": []}
         user = request.user
@@ -1891,7 +2146,9 @@ def possible_project_tags(request):
             possible_tags = ProjectTag.objects.filter(owner=user, is_deleted=False).exclude(id__in=assigned_tags)
 
             for tag in possible_tags:
-                data["tags"].append({"id": tag.id, "name": tag.name})
+                data["tags"].append(
+                    {"id": tag.id, "name": tag.name, "description": tag.description}
+                )
 
             data["is_ok"] = True
         return JsonResponse(data)
@@ -1899,7 +2156,9 @@ def possible_project_tags(request):
 @csrf_protect
 def assign_tag_to_project(request):
     """
-    Assign a tag to a project for the current user
+    intent: Idempotently assign an active tag to an owned project.
+    constraints: Requires XMLHttpRequest; project and active tag must belong to the requesting user.
+    side-effects: Inserts a ProjectTagAssignment only if the (tag, project) pair is absent.
     """
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         data = {"is_ok": False}
@@ -1912,10 +2171,103 @@ def assign_tag_to_project(request):
         tag = ProjectTag.objects.filter(id=tag_id, owner=user, is_deleted=False).first()
 
         if project and tag:
-            ProjectTagAssignment.objects.create(tag=tag, project=project)
+            ProjectTagAssignment.objects.get_or_create(tag=tag, project=project)
             data["is_ok"] = True
 
         return JsonResponse(data)
+    
+@csrf_protect
+def remove_tag_from_project(request):
+    """
+    Remove a tag from a project for the current user
+    """
+    data = {"is_ok": False}
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+
+        user = request.user
+        project_id = int(request.POST.get("project_id", 0))
+        tag_id = int(request.POST.get("tag_id", 0))
+
+        project = Projects.objects.filter(id=project_id, owner=user).first()
+        tag = ProjectTag.objects.filter(id=tag_id, owner=user, is_deleted=False).first()
+
+        if project and tag:
+            ProjectTagAssignment.objects.filter(tag=tag, project=project).delete()
+            data["is_ok"] = True
+
+    return JsonResponse(data)
+
+#########################################################################
+################### TELEVIR TAXON DASHBOARD #############################
+#########################################################################
+
+@login_required
+@csrf_protect
+def search_taxon_dashboard(request):
+    """
+    intent: Search report descriptions or taxon names in the user's projects and return selectable taxa without calculating stats.
+    constraints: Requires XMLHttpRequest; query parameter q is trimmed; mode is report_description (default) or taxon_name; results are scoped to the user's active projects/samples and optional validated ProjectTag.
+    side-effects: none (read-only).
+    """
+    data = {"is_ok": False, "matches": []}
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        query = (request.GET.get("q") or "").strip()
+        mode = (request.GET.get("mode") or "report_description").strip()
+        if mode not in ("report_description", "taxon_name"):
+            data["error"] = "Unknown search mode."
+            return JsonResponse(data)
+        try:
+            project_tag_id = resolve_project_tag_id(
+                request.user, request.GET.get("tag_id")
+            )
+            if mode == "taxon_name":
+                matches = search_taxa_by_taxon_name(
+                    request.user, query, project_tag_id=project_tag_id
+                )
+            else:
+                matches = search_taxa_by_description(
+                    request.user, query, project_tag_id=project_tag_id
+                )
+            data["matches"] = matches
+            data["is_ok"] = True
+        except ValueError as e:
+            data["error"] = str(e)
+        except Exception as e:
+            print(e)
+            data["error"] = "Could not search report descriptions or taxa."
+    return JsonResponse(data)
+
+
+@login_required
+@csrf_protect
+def get_taxon_dashboard(request):
+    """
+    intent: Calculate project, sample and historical-hit statistics for a selected taxon.
+    constraints: Requires XMLHttpRequest and a non-empty taxid; data is scoped to the requesting user's active projects/samples and optional validated ProjectTag.
+    side-effects: none (read-only).
+    """
+    data = {"is_ok": False}
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        taxid = (request.GET.get("taxid") or "").strip()
+        if not taxid:
+            data["error"] = "A taxon id is required."
+            return JsonResponse(data)
+        try:
+            project_tag_id = resolve_project_tag_id(
+                request.user, request.GET.get("tag_id")
+            )
+            data.update(
+                build_taxon_dashboard(
+                    request.user, taxid, project_tag_id=project_tag_id
+                )
+            )
+            data["is_ok"] = True
+        except ValueError as e:
+            data["error"] = str(e)
+        except Exception as e:
+            print(e)
+            data["error"] = "Could not load the taxon dashboard."
+    return JsonResponse(data)
 
 #########################################################################
 ##################### TELEVIR FOCUS FUNCTIONS (TELEFLU) #################
@@ -2074,44 +2426,7 @@ def excise_paths_leaf_last(string_with_paths: str):
     else:
         return string_with_paths
 
-
-def teleflu_node_info(params_df, leaf: SoftwareTreeNode):
-
-    node_info = {
-        "pk": leaf.pk,
-        "node": f"{leaf.software_tree.global_index}-{leaf.tree_index}",
-        "tree": leaf.software_tree.global_index,
-        "modules": [],
-    }
-
-    for pipeline_step in CS.vect_pipeline_televir_workflows_display:
-        acronym = [x[0] for x in pipeline_step.split(" ")]
-        acronym = "".join(acronym).upper()
-        params = params_df[params_df.module == pipeline_step].to_dict("records")
-        if params:  # if there are parameters for this module
-            software = params[0].get("software_name", "")
-            software = software.split("_")[0]
-
-            params = params[0].get("value")
-            params = excise_paths_leaf_last(params)
-            params = f"{software} {params}"
-        else:
-            params = ""
-
-        node_info["modules"].append(
-            {
-                "module": pipeline_step,
-                "parameters": params,
-                "short_name": acronym,
-                "available": (
-                    "software_on"
-                    if pipeline_step in params_df.module.values
-                    else "software_off"
-                ),
-            }
-        )
-
-    return node_info
+from pathogen_identification.utilities.utilities_views import teleflu_node_info
 
 
 @login_required
@@ -2126,22 +2441,24 @@ def load_teleflu_workflows(request):
         teleflu_project_pk = int(request.GET["project_id"])
 
         utils_manager = Utils_Manager()
-
+        from pathogen_identification.models import TeleFluMappingExcized
         mappings = TelefluMapping.objects.filter(teleflu_project__pk=teleflu_project_pk)
         teleflu_project = TeleFluProject.objects.get(pk=teleflu_project_pk)
         mapping_workflows = []
         existing_mapping_pks = []
+        
         try:
-
             for mapping in mappings:
                 if mapping.leaf is None:
                     continue
 
                 params_df = utils_manager.get_leaf_parameters(mapping.leaf)
                 node_info = teleflu_node_info(params_df, mapping.leaf)
+                excision_success = TeleFluMappingExcized.objects.filter(teleflu_mapping=mapping, is_successful=True).exists()
+                node_info["excision_success"] = excision_success
+                
 
                 samples_mapped = mapping.mapped_samples
-
                 samples_stacked = mapping.stacked_samples_televir
                 node_info["running_or_queued"] = mapping.queued_or_running_mappings_exist
                 node_info["pk"] = mapping.pk
@@ -2193,6 +2510,7 @@ def load_teleflu_workflows(request):
 @login_required
 @require_POST
 def map_teleflu_workflow_samples(request):
+    data = {"is_ok": False, "is_error": False, "is_empty": False}
 
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
 
@@ -2244,7 +2562,7 @@ def map_teleflu_workflow_samples(request):
             return JsonResponse(data)
 
         data["is_ok"] = True
-        return JsonResponse(data)
+    return JsonResponse(data)
 
 
 @login_required
@@ -2252,8 +2570,10 @@ def map_teleflu_workflow_samples(request):
 def stack_igv_teleflu_workflow(request):
     """
     create insaflu project associated with teleflu map project"""
+
+    data = {"is_ok": False, "is_error": False, "exists": False, "running": False}
+
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        data = {"is_ok": False, "is_error": False, "exists": False, "running": False}
         teleflu_project_id = int(request.POST["project_id"])
         mapping_id = int(request.POST["workflow_id"])
 
@@ -2292,7 +2612,7 @@ def stack_igv_teleflu_workflow(request):
             print(e)
             data["is_error"] = True
 
-        return JsonResponse(data)
+    return JsonResponse(data)
 
 
 @login_required
@@ -2388,22 +2708,64 @@ def deploy_televir_map(request):
     """
     prepare data for deployment of pathogen identification.
     """
-
+    data = {"is_ok": False, "is_deployed": False}
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        data = {"is_ok": False, "is_deployed": False}
 
         process_SGE = ProcessSched()
         user = request.user
 
         reference_id = int(request.POST["reference_id"])
         project_id = int(request.POST["project_id"])
-        taskID = process_SGE.set_submit_televir_map(
-            user, reference_pk=reference_id, project_pk=project_id
+
+        reference = RawReference.objects.get(pk=reference_id)
+        project = Projects.objects.get(pk=project_id)
+
+        if reference.run is None:
+            data["is_error"] = True
+            data["message"] = "Reference has no associated run."
+            return JsonResponse(data)
+        
+        sample = reference.run.sample
+
+        if sample is None:
+            data["is_error"] = True
+            data["message"] = "Reference has no associated sample."
+            return JsonResponse(data) 
+        
+        software_utils = SoftwareTreeUtils(user, project, sample)
+        reference_manager = SampleReferenceManager(sample)
+        runs_to_deploy, _ = (
+            software_utils.check_runs_to_submit_mapping_only(sample)
         )
+
+        for leaf in runs_to_deploy[sample]:
+            run = reference_manager.mapping_request_run_from_leaf(leaf)
+            if run is None:
+                continue
+            reference.status = RawReference.STATUS_MAPPING_REQUESTED
+            reference.save()
+            reference.pk = None
+            reference.run = run
+            reference.save()
+            
+            taskID = process_SGE.set_submit_televir_sample_metagenomics(
+                user=user,
+                sample_pk=sample.pk,
+                leaf_pk=leaf.pk,
+                mapping_request=True,
+                map_run_pk=run.pk,
+            )
+
+            data["is_deployed"] = True
+    
+
+        #taskID = process_SGE.set_submit_televir_map(
+        #    user, reference_pk=reference_id, project_pk=project_id
+        #)
 
         data["is_ok"] = True
 
-        return JsonResponse(data)
+    return JsonResponse(data)
 
 
 #######################################################################

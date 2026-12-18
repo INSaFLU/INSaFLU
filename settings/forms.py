@@ -52,6 +52,7 @@ class SoftwareForm(forms.ModelForm):
         pk_televir_project = kwargs.get("pk_televir_project")
         project = None
         televir_project = None
+        print("kwargs", kwargs)
 
         ###
         self.televir_utiltity = Utility_Pipeline_Manager()
@@ -150,13 +151,12 @@ class SoftwareForm(forms.ModelForm):
                         [SoftwareNames.SOFTWARE_REMAP_PARAMS_recall_default_model, SoftwareNames.SOFTWARE_REMAP_PARAMS_recall_default_model]
                     ]
 
-
                     try:
-                        from pathogen_identification.utilities.ml_api_client import MLAPIClient
+                        from pathogen_identification.utilities.ml_api_client import \
+                            MLAPIClient
 
                         client = MLAPIClient()
                         models_recall= client.models_recall_cutoff()
-                        print(models_recall)
                         list_data = list_data + [
                             [
                                 c.get('model_type', ''), f"{c.get('description', '')} {c.get('date_trained', '')}"
@@ -167,7 +167,8 @@ class SoftwareForm(forms.ModelForm):
                         pass          
 
                 elif parameter.name == SoftwareNames.SOFTWARE_REMAP_PARAMS_clustering_model_type:
-                    from pathogen_identification.utilities.ml_api_client import MLAPIClient
+                    from pathogen_identification.utilities.ml_api_client import \
+                        MLAPIClient
                     list_data = [
                         [SoftwareNames.SOFTWARE_REMAP_PARAMS_clustering_default_model, SoftwareNames.SOFTWARE_REMAP_PARAMS_clustering_default_model]
                     ]
@@ -188,7 +189,6 @@ class SoftwareForm(forms.ModelForm):
                 else:
                     list_data = [[parameter.parameter, parameter.parameter]]
                 
-                print("LIST DATA: ", list_data)
                 dt_fields[parameter.get_unique_id()] = forms.ChoiceField(
                     choices=list_data, widget=forms.RadioSelect
                 )
@@ -215,6 +215,14 @@ class SoftwareForm(forms.ModelForm):
                         )
                     ]
 
+                    selected = [
+                        data_ for data_ in selected
+                    ]
+                    selected_index = [
+                        i
+                        for i, data_ in enumerate(list_data)
+                        if os.path.basename(data_[0]) in selected
+                    ]
 
 
                 elif parameter.software.name == SoftwareNames.SOFTWARE_METAPHLAN_NAME:
@@ -222,6 +230,13 @@ class SoftwareForm(forms.ModelForm):
                         [data_, data_]
                         for data_ in SoftwareNames.SOFTWARE_METAPHLAN_DB_options
                     ]
+                
+                elif parameter.software.name == SoftwareNames.SOFTWARE_televir_report_layout_name:
+                    list_data = [
+                        [data_, data_]
+                        for data_ in SoftwareNames.SOFTWARE_televir_report_description_filters_default.split(";")
+                    ]
+                    
                 else:
                     raise Exception(
                         "Error: Software {} not implemented.".format(
@@ -231,7 +246,7 @@ class SoftwareForm(forms.ModelForm):
 
                 ## setup multiple choice widget
                 dt_fields[parameter.get_unique_id()] = forms.MultipleChoiceField(
-                    choices=list_data, widget=forms.CheckboxSelectMultiple
+                    choices=list_data, widget=forms.CheckboxSelectMultiple,
                 )
                 dt_fields[parameter.get_unique_id()].help_text = escape(
                     parameter.description
@@ -501,15 +516,19 @@ class SoftwareForm(forms.ModelForm):
                     )
                 dt_fields[parameter.get_unique_id()].help_text = escape(help_text)
 
-            dt_fields[parameter.get_unique_id()].label = parameter.name
+                dt_fields[parameter.get_unique_id()].label = parameter.name
+        
             if not parameter.can_change and len(parameter.parameter) == 0:
                 dt_fields[parameter.get_unique_id()].initial = parameter.name
-            else:
+            if dt_fields[parameter.get_unique_id()].initial == None:
                 dt_fields[parameter.get_unique_id()].initial = parameter.parameter
             vect_divs.append(Div(parameter.get_unique_id(), css_class="col-sm-4"))
 
+            print("################################3")
+            print(dt_fields[parameter.get_unique_id()].initial)
         ### set all fields
         self.fields.update(dt_fields)
+
 
         vect_rows_divs = []
         for _ in range(0, len(vect_divs), 3):

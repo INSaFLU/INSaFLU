@@ -38,6 +38,8 @@ class Televir_Metadata_Constants:
         "input_taxonomy_to_descriptor_path": "taxid2desc.tsv",
         "input_protein_accession_to_protid_path": "protein_acc2protid.tsv",
         "input_protein_accession_to_taxid_path": "protein_acc2taxid.tsv",
+        "protein_accession_db": "protein_accessions.db",
+        "nucleotide_accession_db": "nucleotide_accessions.db",
     }
 
     REFERENCE_MAIN = Televir_Directory_Constants.ref_fasta_directory
@@ -51,11 +53,14 @@ class Televir_Metadata_Constants:
             CS.PIPELINE_NAME_read_classification: "hostDepletion/hostdep_env",
             CS.PIPELINE_NAME_viral_enrichment: "hostDepletion/hostdep_env",
             "centrifuge": "hostDepletion/hostdep_env",
+            "centrifuge-build": "hostDepletion/hostdep_env",
+            "centrifuge-inspect": "hostDepletion/hostdep_env",
             "diamond": "hostDepletion/hostdep_env",
             "kaiju": "hostDepletion/hostdep_env",
             "krakenuniq": "hostDepletion/hostdep_env",
             "blast": "hostDepletion/hostdep_env",
             "kraken2": "kraken2/kraken_env",
+            "k2": "kraken2/kraken_env",
             "fastviromeexplorer": "FastViromeExplorer/FastViromeExplorer",
             "kallisto": "FastViromeExplorer/fve",
             "java": "FastViromeExplorer/fve",
@@ -90,6 +95,8 @@ class Televir_Metadata_Constants:
             "collapsibleTree": "remap/Renv",
             "create_report": "Pyenv/igv_reports",
             "entrez_direct": "entrez_direct",
+            "datasets": "entrez_direct",
+            "dataformat": "entrez_direct",
             "bgzip": "hostDepletion/hostdep_env",
         },
         CS.PIPELINE_NAME_remapping: {"default": "remap/remap"},
@@ -118,6 +125,20 @@ class Televir_Metadata_Constants:
         return os.path.join(
             self.SOURCE["METAD"], self.METADATA["input_accession_to_taxid_path"]
         )
+
+    @property
+    def accession_db_paths(self) -> Dict[str, str]:
+        """
+        Get the full paths to the TELEVIR accession databases
+        """
+        return {
+            "protein": os.path.join(
+                self.SOURCE["METAD"], self.METADATA["protein_accession_db"]
+            ),
+            "nuc": os.path.join(
+                self.SOURCE["METAD"], self.METADATA["nucleotide_accession_db"]
+            ),
+        }
 
     def get_software_bin_directory(self, software: str):
         """

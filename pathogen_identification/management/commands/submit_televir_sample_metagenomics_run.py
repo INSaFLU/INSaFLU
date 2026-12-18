@@ -103,7 +103,7 @@ class Command(BaseCommand):
 
         process_SGE.set_process_controler(
             user,
-            process_controler.get_name_televir_project_sample_metagenomics_run(
+            process_controler.get_name_televir_sample_mapping(
                 sample_pk=target_sample.pk,
                 leaf_pk=matched_path_node.pk,
             ),
@@ -165,12 +165,11 @@ class Command(BaseCommand):
                 for sample, runs in submission_dict.items():
                     for run in runs:
                         run.Submit()
-
                 # graph_progress.generate_graph()
-                set_control_reports(project.pk)
 
             reference_utils = RawReferenceUtils(target_sample)
             _ = reference_utils.create_compound_references()
+            set_control_reports(project.pk)
 
             _ = process_SGE.set_submit_televir_sort_pisample_reports(
                 user=user,
@@ -179,7 +178,7 @@ class Command(BaseCommand):
 
             process_SGE.set_process_controler(
                 user,
-                process_controler.get_name_televir_project_sample_metagenomics_run(
+                process_controler.get_name_televir_sample_mapping(
                     sample_pk=target_sample.pk,
                     leaf_pk=matched_path_node.pk,
                 ),
@@ -188,17 +187,39 @@ class Command(BaseCommand):
 
         except Exception as e:
             print(e)
-            # graph_progress.generate_graph()
+            from pathogen_identification.models import RawReference
 
+            ### Update RawReference status to fail
+            references = RawReference.objects.filter(run = mapping_run)
+            for reference in references:
+                reference.update_raw_reference_status_fail()
+
+            ### Update ParameterSet status to fail
+            parameter_set = ParameterSet.objects.filter(
+                sample=target_sample,
+                leaf=matched_path_node,
+                project=project,
+            ).first()
+            if parameter_set is not None:
+                parameter_set.status = ParameterSet.STATUS_ERROR
+                parameter_set.save()
+            
+
+            ### Update RunMain status to fail
+            mapping_run.status = RunMain.STATUS_ERROR
+            mapping_run.save()
+
+            ### Update ProcessControler status to fail
             process_SGE.set_process_controler(
                 user,
-                process_controler.get_name_televir_project_sample_metagenomics_run(
+                process_controler.get_name_televir_sample_mapping(
                     sample_pk=target_sample.pk,
                     leaf_pk=matched_path_node.pk,
                 ),
                 ProcessControler.FLAG_ERROR,
             )
 
+            ### Create compound references for the sample for what was generated before the error
             reference_utils = RawReferenceUtils(target_sample)
             _ = reference_utils.create_compound_references()
 

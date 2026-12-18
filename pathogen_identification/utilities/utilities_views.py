@@ -11,11 +11,12 @@ from django.urls import reverse
 from django.utils.safestring import mark_safe
 
 from constants.constants import Constants
-from fluwebvirus.settings import MEDIA_URL, STATIC_ROOT
+from fluwebvirus.settings import (BASE_DIR, MEDIA_ROOT, MEDIA_URL, STATIC_ROOT,
+                                  STATIC_URL, STATICFILES_DIRS)
 from managing_files.models import Sample as INSaFLU_Sample
 from pathogen_identification.constants_settings import \
     ConstantsSettings as PIConstantsSettings
-from pathogen_identification.models import (ContigClassification, FinalReport, RawReferenceCompoundModel,
+from pathogen_identification.models import (ContigClassification, FinalReport,
                                             GroupReportData, ParameterSet,
                                             PIProject_Sample, Projects,
                                             RawReference,
@@ -23,8 +24,9 @@ from pathogen_identification.models import (ContigClassification, FinalReport, R
                                             ReadClassification,
                                             ReferenceMap_Main, ReferencePanel,
                                             ReferenceSourceFileMap,
-                                            ReportAggregate, ReportGroup,
-                                            RunAssembly, RunDetail, RunMain,
+                                            ReferenceTaxid, ReportAggregate,
+                                            ReportGroup, RunAssembly,
+                                            RunDetail, RunMain,
                                             RunReadsRegister, SoftwareTree,
                                             SoftwareTreeNode, TelevirRunQC)
 from pathogen_identification.utilities.clade_objects import Clade
@@ -39,6 +41,17 @@ from settings.constants_settings import ConstantsSettings
 from settings.models import Parameter, Software
 
 
+def remove_pre_static(path: Optional[str]) -> str:
+    if not path:
+        return ""
+    cwd = os.getcwd()
+    if path.startswith(cwd):
+        path = path[len(cwd) :]
+
+    path = path.replace(STATIC_ROOT, STATIC_URL)
+    path = path.replace(MEDIA_ROOT, MEDIA_URL)
+    # path = mark_safe(path)
+    return path
 
 
 class QCSoftware:
@@ -139,25 +152,24 @@ class ProcessedSample:
     def __str__(self):
         return f"ProcessedSample(sample={self.sample}, qc={self.qc}, host_depletion={self.host_depletion}, enrichment={self.enrichment})"
 
-    def __eq__(self, other):
-        if not isinstance(other, ProcessedSample):
-            return False
+    def _identity(self):
         return (
-            self.sample.sample == other.sample.sample
-            and self.software_qc == other.software_qc
-            and self.process_type == other.process_type
-            and self.software_qc == other.software_qc
+            self.sample.pk if self.sample is not None else None,
+            self.process_type,
+            self.software_qc,
+            self.software_enrichment,
+            self.software_host_depletion,
+            self.parameters_enrichment,
+            self.parameters_host_depletion,
         )
 
+    def __eq__(self, other):
+        if not isinstance(other, ProcessedSample):
+            return NotImplemented
+        return self._identity() == other._identity()
+
     def __hash__(self):
-        return hash(
-            (
-                self.sample.sample,
-                self.software_qc,
-                self.process_type,
-                self.software_qc,
-            )
-        )
+        return hash(self._identity())
 
     @property
     def parameters_enrichment(self):
@@ -240,13 +252,203 @@ class SampleReadsRetrieve:
         self.sample = sample
         self.utils = Utils_Manager()
 
+    @staticmethod
+    def _safe_exists(path) -> bool:
+        """os.path.exists that tolerates NULL/None path fields."""
+        return bool(path) and os.path.exists(path)
+
+    @staticmethod
+    def _add_qc_software(psample: ProcessedSample, params_df, module_name: str):
+        """Add the QC software(s) of a module to the sample, merging with any existing."""
+        qc_block = params_df.loc[params_df.index == module_name]
+        if psample.software_qc is None:
+            psample.software_qc = MultipleQCSoftware([])
+        for row in qc_block.iterrows():
+            software_qc = QCSoftware(row[1]["software_name"], row[1]["value"])
+            psample.software_qc.add_software(software_qc)
+        psample.qc = True
+
+    def register_processed_reads(
+        self, register: RunReadsRegister, params_df=None
+    ) -> Optional[ProcessedSample]:
+        """
+        get processed reads from a single run reads register
+        """
+        if (
+            register is None
+            or register.run is None
+            or register.run.parameter_set is None
+        ):
+            return None
+
+
+        if params_df is None:
+            params_df = self.utils.get_leaf_parameters(
+                register.run.parameter_set.leaf
+            )
+            params_df.set_index("module", inplace=True)
+            psample = ProcessedSample(
+                sample=register.run.parameter_set.sample,
+            )
+
+        if ConstantsSettings.PIPELINE_NAME_host_depletion in params_df.index:
+
+            if self._safe_exists(register.depleted_reads_r1) is False:
+                return None
+
+            host_depletion_software = params_df.loc[
+                ConstantsSettings.PIPELINE_NAME_host_depletion, "software_name"
+            ]
+
+            host_depletion_parameters = params_df.loc[
+                ConstantsSettings.PIPELINE_NAME_host_depletion, "value"
+            ]
+
+            psample = ProcessedSample(
+                sample=register.run.parameter_set.sample,
+            )
+
+            psample.host_depletion = True
+            psample.process_type = ConstantsSettings.PIPELINE_NAME_host_depletion
+            psample.software_host_depletion = host_depletion_software
+            psample._parameters_host_depletion = host_depletion_parameters
+            psample.processed_path_r1 = register.depleted_reads_r1
+
+            if ConstantsSettings.PIPELINE_NAME_viral_enrichment in params_df.index:
+
+                enrichment_software = params_df.loc[
+                    ConstantsSettings.PIPELINE_NAME_viral_enrichment, "software_name"
+                ]
+                enrichment_parameters = params_df.loc[
+                    ConstantsSettings.PIPELINE_NAME_viral_enrichment, "value"
+                ]
+
+                psample.enrichment = True
+                psample.process_type = f"{ConstantsSettings.PIPELINE_NAME_viral_enrichment} + {psample.process_type}"
+                psample.software_enrichment = enrichment_software
+                psample._parameters_enrichment = enrichment_parameters
+
+            if ConstantsSettings.PIPELINE_NAME_extra_qc in params_df.index:
+                psample.process_type = f"{ConstantsSettings.PIPELINE_NAME_extra_qc} + {psample.process_type}"
+                self._add_qc_software(
+                    psample,
+                    params_df,
+                    ConstantsSettings.PIPELINE_NAME_extra_qc,
+                )
+
+            if ConstantsSettings.PIPELINE_NAME_validation_qc in params_df.index:
+                psample.process_type = f"{ConstantsSettings.PIPELINE_NAME_validation_qc} + {psample.process_type}"
+                self._add_qc_software(
+                    psample,
+                    params_df,
+                    ConstantsSettings.PIPELINE_NAME_validation_qc,
+                )
+
+            if self._safe_exists(register.depleted_reads_r2):
+                psample.processed_path_r2 = register.depleted_reads_r2
+
+            return psample
+
+        elif ConstantsSettings.PIPELINE_NAME_viral_enrichment in params_df.index:
+            print(f"Processing viral enrichment for run {register.pk}")
+            print(register.enriched_reads_r1 )
+            if self._safe_exists(register.enriched_reads_r1) is False:
+                return None
+
+            enrichment_software = params_df.loc[
+                ConstantsSettings.PIPELINE_NAME_viral_enrichment, "software_name"
+            ]
+            enrichment_parameters = params_df.loc[
+                ConstantsSettings.PIPELINE_NAME_viral_enrichment, "value"
+            ]
+
+            psample = ProcessedSample(
+                sample=register.run.parameter_set.sample,
+            )
+
+            psample.enrichment = True
+            psample.process_type = ConstantsSettings.PIPELINE_NAME_viral_enrichment
+            psample.software_enrichment = enrichment_software
+            psample._parameters_enrichment = enrichment_parameters
+
+            if ConstantsSettings.PIPELINE_NAME_extra_qc in params_df.index:
+                psample.process_type = f"{ConstantsSettings.PIPELINE_NAME_extra_qc} + {psample.process_type}"
+                self._add_qc_software(
+                    psample,
+                    params_df,
+                    ConstantsSettings.PIPELINE_NAME_extra_qc,
+                )
+
+            if ConstantsSettings.PIPELINE_NAME_validation_qc in params_df.index:
+                psample.process_type = f"{ConstantsSettings.PIPELINE_NAME_validation_qc} + {psample.process_type}"
+                self._add_qc_software(
+                    psample,
+                    params_df,
+                    ConstantsSettings.PIPELINE_NAME_validation_qc,
+                )
+
+            psample.processed_path_r1 = register.enriched_reads_r1
+            if self._safe_exists(register.enriched_reads_r2):
+                psample.processed_path_r2 = register.enriched_reads_r2
+            return psample
+
+        elif ConstantsSettings.PIPELINE_NAME_extra_qc in params_df.index:
+            if self._safe_exists(register.qc_reads_r1) is False:
+                return None
+
+            psample = ProcessedSample(
+                sample=register.run.parameter_set.sample,
+            )
+
+            psample.process_type = ConstantsSettings.PIPELINE_NAME_extra_qc
+            self._add_qc_software(
+                psample,
+                params_df,
+                ConstantsSettings.PIPELINE_NAME_extra_qc,
+            )
+
+            if ConstantsSettings.PIPELINE_NAME_validation_qc in params_df.index:
+                psample.process_type = f"{ConstantsSettings.PIPELINE_NAME_validation_qc} + {psample.process_type}"
+                self._add_qc_software(
+                    psample,
+                    params_df,
+                    ConstantsSettings.PIPELINE_NAME_validation_qc,
+                )
+
+            psample.processed_path_r1 = register.qc_reads_r1
+            if self._safe_exists(register.qc_reads_r2):
+                psample.processed_path_r2 = register.qc_reads_r2
+            return psample
+
+
+        elif ConstantsSettings.PIPELINE_NAME_validation_qc in params_df.index:
+            if self._safe_exists(register.qc_reads_r1) is False:
+                return None
+
+            psample = ProcessedSample(
+                sample=register.run.parameter_set.sample,
+            )
+
+            psample.process_type = ConstantsSettings.PIPELINE_NAME_validation_qc
+            self._add_qc_software(
+                psample,
+                params_df,
+                ConstantsSettings.PIPELINE_NAME_validation_qc,
+            )
+
+            psample.processed_path_r1 = register.qc_reads_r1
+            if self._safe_exists(register.qc_reads_r2):
+                psample.processed_path_r2 = register.qc_reads_r2
+            return psample
+
+        return None
+
     def parameter_set_processed_reads(
         self, parameter_set: ParameterSet
     ) -> List[ProcessedSample]:
         """
         get processed reads from parameter set
         """
-        processed_samples: List[ProcessedSample] = []
         params_df = self.utils.get_leaf_parameters(parameter_set.leaf)
         params_df.set_index("module", inplace=True)
 
@@ -257,200 +459,15 @@ class SampleReadsRetrieve:
         if registered_runs.count() == 0:
             return []
 
-        for run in registered_runs:
-
-            if ConstantsSettings.PIPELINE_NAME_host_depletion in params_df.index:
-                if os.path.exists(run.depleted_reads_r1) is False:
-                    continue
-
-                host_depletion_software = params_df.loc[
-                    ConstantsSettings.PIPELINE_NAME_host_depletion, "software_name"
-                ]
-
-                host_depletion_parameters = params_df.loc[
-                    ConstantsSettings.PIPELINE_NAME_host_depletion, "value"
-                ]
-
-                psample = ProcessedSample(
-                    sample=run.run.parameter_set.sample,
-                )
-
-                psample.host_depletion = True
-                psample.process_type = ConstantsSettings.PIPELINE_NAME_host_depletion
-                psample.software_host_depletion = host_depletion_software
-                psample._parameters_host_depletion = host_depletion_parameters
-                psample.processed_path_r1 = run.depleted_reads_r1
-
-                if ConstantsSettings.PIPELINE_NAME_viral_enrichment in params_df.index:
-
-                    enrichment_software = params_df.loc[
-                        ConstantsSettings.PIPELINE_NAME_viral_enrichment, "software_name"
-                    ]
-                    enrichment_parameters = params_df.loc[
-                        ConstantsSettings.PIPELINE_NAME_viral_enrichment, "value"
-                    ]
-
-                    psample.enrichment = True
-                    psample.process_type = f"{ConstantsSettings.PIPELINE_NAME_viral_enrichment} + {psample.process_type}"
-                    psample.software_enrichment = enrichment_software
-                    psample._parameters_enrichment = enrichment_parameters
-
-                if ConstantsSettings.PIPELINE_NAME_extra_qc in params_df.index:
-                    psample.process_type = f"{ConstantsSettings.PIPELINE_NAME_extra_qc} + {psample.process_type}"
-                    psample.qc = True
-
-                    qc_block = params_df.loc[
-                        params_df.index == ConstantsSettings.PIPELINE_NAME_extra_qc
-                    ]
-
-                    psample.qc = True
-                    qc_multiple = MultipleQCSoftware([])
-                    for row in qc_block.iterrows():
-                        qc_software = row[1]["software_name"]
-                        qc_parameters = row[1]["value"]
-                        software_qc = QCSoftware(qc_software, qc_parameters)
-                        qc_multiple.add_software(software_qc)
-                    psample.software_qc = qc_multiple
-
-                if ConstantsSettings.PIPELINE_NAME_validation_qc in params_df.index:
-                    psample.process_type = f"{ConstantsSettings.PIPELINE_NAME_validation_qc} + {psample.process_type}"
-                    psample.qc = True
-
-                    qc_block = params_df.loc[
-                        params_df.index == ConstantsSettings.PIPELINE_NAME_validation_qc
-                    ]
-
-                    psample.qc = True
-                    qc_multiple = MultipleQCSoftware([])
-                    for row in qc_block.iterrows():
-                        qc_software = row[1]["software_name"]
-                        qc_parameters = row[1]["value"]
-                        software_qc = QCSoftware(qc_software, qc_parameters)
-                        qc_multiple.add_software(software_qc)
-                    psample.software_qc = qc_multiple
-
-                if os.path.exists(run.depleted_reads_r2):
-                    psample.processed_path_r2 = run.depleted_reads_r2
-
-                processed_samples.append(psample)
-
-            elif ConstantsSettings.PIPELINE_NAME_viral_enrichment in params_df.index:
-                if os.path.exists(run.enriched_reads_r1) is False:
-                    continue
-
-                enrichment_software = params_df.loc[
-                    ConstantsSettings.PIPELINE_NAME_viral_enrichment, "software_name"
-                ]
-                enrichment_parameters = params_df.loc[
-                    ConstantsSettings.PIPELINE_NAME_viral_enrichment, "value"
-                ]
-
-                psample = ProcessedSample(
-                    sample=run.run.parameter_set.sample,
-                )
-
-                psample.enrichment = True
-                psample.process_type = ConstantsSettings.PIPELINE_NAME_viral_enrichment
-                psample.software_enrichment = enrichment_software
-                psample._parameters_enrichment = enrichment_parameters
-
-                if ConstantsSettings.PIPELINE_NAME_extra_qc in params_df.index:
-                    psample.process_type = f"{ConstantsSettings.PIPELINE_NAME_extra_qc} + {psample.process_type}"
-                    psample.qc = True
-
-                    qc_block = params_df.loc[
-                        params_df.index == ConstantsSettings.PIPELINE_NAME_extra_qc
-                    ]
-
-                    psample.qc = True
-                    qc_multiple = MultipleQCSoftware([])
-                    for row in qc_block.iterrows():
-                        qc_software = row[1]["software_name"]
-                        qc_parameters = row[1]["value"]
-                        software_qc = QCSoftware(qc_software, qc_parameters)
-                        qc_multiple.add_software(software_qc)
-                    psample.software_qc = qc_multiple
-
-                if ConstantsSettings.PIPELINE_NAME_validation_qc in params_df.index:
-                    psample.process_type = f"{ConstantsSettings.PIPELINE_NAME_validation_qc} + {psample.process_type}"
-                    psample.qc = True
-
-                    qc_block = params_df.loc[
-                        params_df.index == ConstantsSettings.PIPELINE_NAME_validation_qc
-                    ]
-
-                    psample.qc = True
-                    qc_multiple = MultipleQCSoftware([])
-                    for row in qc_block.iterrows():
-                        qc_software = row[1]["software_name"]
-                        qc_parameters = row[1]["value"]
-                        software_qc = QCSoftware(qc_software, qc_parameters)
-                        qc_multiple.add_software(software_qc)
-                    psample.software_qc = qc_multiple
-
-                psample.processed_path_r1 = run.enriched_reads_r1
-                if os.path.exists(run.enriched_reads_r2):
-                    psample.processed_path_r2 = run.enriched_reads_r2
-                processed_samples.append(psample)
-
-            elif ConstantsSettings.PIPELINE_NAME_extra_qc in params_df.index:
-                if os.path.exists(run.qc_reads_r1) is False:
-                    continue
-
-                psample = ProcessedSample(
-                    sample=run.run.parameter_set.sample,
-                )
-
-                qc_block = params_df.loc[
-                    params_df.index == ConstantsSettings.PIPELINE_NAME_extra_qc
-                ]
-
-                psample.qc = True
-                psample.process_type = ConstantsSettings.PIPELINE_NAME_extra_qc
-                qc_multiple = MultipleQCSoftware([])
-                for row in qc_block.iterrows():
-                    qc_software = row[1]["software_name"]
-                    qc_parameters = row[1]["value"]
-                    software_qc = QCSoftware(qc_software, qc_parameters)
-                    qc_multiple.add_software(software_qc)
-                psample.software_qc = qc_multiple
-
-                psample.processed_path_r1 = run.qc_reads_r1
-                if os.path.exists(run.qc_reads_r2):
-                    psample.processed_path_r2 = run.qc_reads_r2
-                processed_samples.append(psample)
-
-
-            elif ConstantsSettings.PIPELINE_NAME_validation_qc in params_df.index:
-                if os.path.exists(run.qc_reads_r1) is False:
-                    continue
-
-                psample = ProcessedSample(
-                    sample=run.run.parameter_set.sample,
-                )
-
-                qc_block = params_df.loc[
-                    params_df.index == ConstantsSettings.PIPELINE_NAME_validation_qc
-                ]
-
-                psample.qc = True
-                psample.process_type = ConstantsSettings.PIPELINE_NAME_validation_qc
-                qc_multiple = MultipleQCSoftware([])
-                for row in qc_block.iterrows():
-                    qc_software = row[1]["software_name"]
-                    qc_parameters = row[1]["value"]
-                    software_qc = QCSoftware(qc_software, qc_parameters)
-                    qc_multiple.add_software(software_qc)
-                psample.software_qc = qc_multiple
-
-                psample.processed_path_r1 = run.qc_reads_r1
-                if os.path.exists(run.qc_reads_r2):
-                    psample.processed_path_r2 = run.qc_reads_r2
-                processed_samples.append(psample)
+        processed_samples = [
+            self.register_processed_reads(register, params_df)
+            for register in registered_runs
+        ]
 
         # get unique processed samples
-        processed_samples = list(set(processed_samples))
-        return processed_samples
+        return list(
+            set(psample for psample in processed_samples if psample is not None)
+        )
 
     @property
     def processed_reads(self) -> List[ProcessedSample]:
@@ -462,8 +479,7 @@ class SampleReadsRetrieve:
         parameter_sets = ParameterSet.objects.filter(
             sample__sample=self.sample,
             status=ParameterSet.STATUS_FINISHED,
-            leaf__software_tree__global_index__gt=0,
-        ).distinct("leaf__index", "leaf__software_tree__global_index")
+        ).distinct("leaf__tree_index")
 
         if parameter_sets.count() == 0:
             return []
@@ -479,7 +495,83 @@ class SampleReadsRetrieve:
         return processed_samples
 
 
+def parse_windows_covered(window_value):
+    """
+    Parse a 'covered/total' windows string into (covered, total, fraction).
+    Returns None when the value is missing, 'NA' or malformed.
+    """
+    if not window_value or "/" not in str(window_value):
+        return None
+
+    try:
+        covered, total = str(window_value).split("/")
+        covered, total = int(covered), int(total)
+    except (TypeError, ValueError):
+        return None
+
+    if total <= 0:
+        return None
+
+    return covered, total, covered / total
+
+
+def windows_percent_class(percent):
+    if percent is None:
+        return ""
+    if percent >= 66:
+        return "bg-success"
+    if percent >= 33:
+        return "bg-warning"
+    return "bg-danger"
+
+
+def summarize_reports(reports):
+    """
+    Summarize a list of report wrappers for a species/group header.
+
+    - windows covered: best fraction across reports
+    - mapping presence: whether reads and/or contigs were mapped
+    - workflows: distinct workflow leaves the reports were found in
+    """
+    best = None
+    had_reads = False
+    had_contigs = False
+    workflow_ids = set()
+
+    for report in reports:
+        parsed = parse_windows_covered(getattr(report, "windows_covered", None))
+        if parsed is not None and (best is None or parsed[2] > best[2]):
+            best = parsed
+
+        success = getattr(report, "mapping_success", None)
+        if success in ("reads", "reads and contigs"):
+            had_reads = True
+        if success in ("contigs", "reads and contigs"):
+            had_contigs = True
+
+        for run in getattr(report, "found_in_runs", []) or []:
+            leaf = None
+            parameter_set = getattr(run, "parameter_set", None)
+            if parameter_set is not None:
+                leaf = getattr(parameter_set, "leaf", None)
+            workflow_ids.add(leaf.pk if leaf is not None else getattr(run, "pk", None))
+
+    workflow_ids.discard(None)
+
+    percent = round(best[2] * 100, 1) if best is not None else None
+
+    return {
+        "windows_covered": f"{best[0]}/{best[1]}" if best is not None else None,
+        "windows_covered_percent": percent,
+        "windows_covered_class": windows_percent_class(percent),
+        "mapped_reads": had_reads,
+        "mapped_contigs": had_contigs,
+        "workflow_count": len(workflow_ids),
+    }
+
+
 class SampleReferenceManager:
+    
     def __init__(self, sample: PIProject_Sample):
         self.sample = sample
         self.software_tree: SoftwareTree = self.proxy_tree_prepare()
@@ -487,9 +579,140 @@ class SampleReferenceManager:
             self.proxy_leaf_prepare()
         )
         self.prep_storage()
+
+
+    @staticmethod
+    def aggregate_report_taxa(sample) -> list:
+        latest_report_aggregate = ReportAggregate.objects.filter(
+            sample=sample, run=None
+        ).order_by("-date_created").first()
+
+        if latest_report_aggregate is None:
+            latest_report_aggregate = ReportAggregateEmpty()    
+            report_groups = ReportGroup.objects.none()
+        else:
+            report_groups = ReportGroup.objects.filter(
+                aggregator=latest_report_aggregate
+            )
+
+        sorted_reports = {
+            report_group: ReportList(list(report_group.reports.all())).fetch_report_data(report_group).sort_group_by_private_reads()
+            for report_group in report_groups
+        }
+
+        reported_taxa = {
+            report_group: report_group.main_species for report_group in report_groups
+        }
+
+        # group reports by main species and sort by private reads availability
+        report_taxa = {
+            species: {
+                "species": species,
+                "report_groups": {
+                    rg: sorted_reports[rg] for rg in report_groups if rg.main_species == species
+                },
+                "total_private_counts": sum(
+                    rg.private_counts_safe for rg in report_groups if rg.main_species == species
+                )
+            }
+            for species in set(reported_taxa.values()) if species is not None
+        }
     
+        if latest_report_aggregate.overlap_heatmap_path is not None:
+            group_map = {}
+
+            for taxon_report in report_taxa.values():
+                for gp in taxon_report["report_groups"].keys():
+                    group_map[gp.name] = taxon_report['species']
+                taxon_report['taxon_heatmap_json'] = []
+            
+            if latest_report_aggregate.overlap_heatmap_json is not None:
+                for cell in latest_report_aggregate.overlap_heatmap_json:
+                    if group_map.get(cell['x']) == group_map.get(cell['y']):
+                        taxon = group_map.get(cell['x'])
+                        if taxon is None:
+                            continue
+                        report_taxa[taxon]['taxon_heatmap_json'].append(cell)
+            
+            for taxon_report in report_taxa.values():
+                if len(taxon_report['taxon_heatmap_json']) == 0 or len(taxon_report['report_groups']) == 1:
+                    taxon_report['taxon_heatmap_json'] = None
+                else:
+                    taxon_report['taxon_heatmap_json'] = json.dumps(taxon_report['taxon_heatmap_json'])
+
+        report_taxa = list(report_taxa.values())
+        for taxon_report in report_taxa:
+            taxon_report['any_in_control'] = any(
+                report.control_flag == FinalReport.CONTROL_FLAG_PRESENT for report_list in taxon_report['report_groups'].values() for report in report_list
+            )
+
+        if any(species is None for species in reported_taxa.values()):
+            unassigned = {
+                "species": {"name": "Unassigned", "taxid": None},
+                "report_groups": {
+                    rg: sorted_reports[rg] for rg in report_groups if rg.main_species is None
+                },
+                "total_private_counts": sum(
+                    rg.private_counts_safe for rg in report_groups if rg.main_species is None
+                ),
+                "any_in_control": False
+            }
+            unassigned["any_in_control"] = all(
+                report.control_flag == FinalReport.CONTROL_FLAG_PRESENT for report_list in unassigned['report_groups'].values() for report in report_list
+            )
+            report_taxa.append(unassigned)
+
+        overall_total_private = sum(
+            taxon_report["total_private_counts"] for taxon_report in report_taxa
+        )
+
+        for taxon_report in report_taxa:
+            reports = [
+                report
+                for report_list in taxon_report["report_groups"].values()
+                for report in report_list
+            ]
+            taxon_report.update(summarize_reports(reports))
+            taxon_report["total_private_percent"] = (
+                round(
+                    100 * taxon_report["total_private_counts"] / overall_total_private,
+                    1,
+                )
+                if overall_total_private
+                else 0
+            )
+        
+        report_taxa = sorted(report_taxa, key=lambda x: len(x["report_groups"]), reverse=True)
+        report_taxa = sorted(report_taxa, key=lambda x: x["total_private_counts"], reverse=True)
 
 
+        return report_taxa
+    
+    def report_taxa_to_table(self, report_taxa: list) -> list:
+        table_data = []
+        for taxon_report in report_taxa:
+            species = taxon_report["species"]
+            report_groups = taxon_report["report_groups"]
+            total_private_counts = taxon_report["total_private_counts"]
+            any_in_control = taxon_report["any_in_control"]
+
+            for report_group, report_list in report_groups.items():
+                report = report_list[0]  # Assuming you want to take the first report in the list
+                table_data.append({
+                    "sample": self.sample.name,
+                    "species": species.name if species else "Unassigned",
+                    "report_group": report_group.name,
+                    "total_counts": report_group.total_counts,
+                    "private_counts": report_group.private_counts,
+                    "description": report.description,
+                    "accid": report.accid,
+                    "taxid": report.taxid,
+                })
+        
+        table_data = sorted(table_data, key=lambda x: (x["species"] if x["species"] else "Unassigned", x["report_group"], x["private_counts"]), reverse=True)
+        
+        return table_data
+    
     def add_reference(self, reference: ReferenceSourceFileMap):
         ref_description = reference.description
 
@@ -940,6 +1163,7 @@ class EmptyRemapMain:
     coverage_maximum = 0
     success = False
     coverage_mean = ""
+    missing_log_exists = False
 
 
 class FinalReportWrapper:
@@ -979,6 +1203,13 @@ class FinalReportWrapper:
         self.row_class_name = "secondary-row"
         self.display = "none"
         self.report_pk = report.pk
+    
+    @property
+    def found_in(self):
+        try:
+            return RunMain.objects.filter(pk= self.run_index)
+        except RunMain.DoesNotExist:
+            return RunMain.objects.none()
 
     @staticmethod
     def prep_for_static(filepath: str) -> str:
@@ -1056,13 +1287,12 @@ class FinalReportCompound:
         strings_return = []
 
         for ref in references_found_in:
+            if ref.run is None or ref.run.parameter_set is None or ref.run.parameter_set.leaf is None:
+                continue
 
             index_string = f"{ref.run.parameter_set.leaf.software_tree.global_index}-{ref.run.parameter_set.leaf.id_str}"
 
-            if ref.run.run_type in [
-                RunMain.RUN_TYPE_MAP_REQUEST,
-                RunMain.RUN_TYPE_PANEL_MAPPING,
-            ]:
+            if ref.run.run_type in RunMain.RUN_TYPE_MAPPINGS:
                 index_string = "r" + index_string
 
             if ref.run == report.run:
@@ -1133,6 +1363,8 @@ class FinalReportGroup:
         )
 
         self.update_max_coverage()
+
+    
 
     def reports_have_private_reads(self) -> bool:
         for report in self.group_list:
@@ -1323,6 +1555,72 @@ def recover_assembly_contigs(run_main: RunMain, run_assembly: RunAssembly):
             run_assembly.assembly_contigs = assembly_contigs
             run_assembly.save()
 
+
+
+def excise_paths_leaf_last(string_with_paths):
+    """
+    if the string has paths, find / and return the last
+    """
+    split_space = string_with_paths.split(" ")
+    new_string = ""
+    if len(split_space) > 1:
+        for word in split_space:
+            new_word = word
+            if "/" in word:
+                new_word = word.split("/")[-1]
+            new_string += new_word + " "
+        return new_string
+    else:
+        return string_with_paths
+
+def teleflu_node_info(params_df, leaf: SoftwareTreeNode):
+
+    node_info = {
+        "pk": leaf.pk,
+        "node": f"{leaf.software_tree.global_index}-{leaf.tree_index}",
+        "tree": leaf.software_tree.global_index,
+        "modules": [],
+    }
+
+    for pipeline_step in ConstantsSettings.vect_pipeline_televir_workflows_display:
+        acronym = [x[0] for x in pipeline_step.split(" ")]
+        acronym = "".join(acronym).upper()
+        params = params_df[params_df.module == pipeline_step].to_dict("records")
+        total_params = []
+        command_dict = {}
+        for param in params:
+            
+            software = param.get("software_name", "")
+            software = software.split("_")[0]
+
+            param_value = param.get("value", "")
+            param_value = excise_paths_leaf_last(param_value)
+            full_command = f"{software} {param_value}"
+            command_dict[software] = param_value
+            total_params.append(full_command)
+        
+        total_params = " | ".join(total_params)
+
+        node_info["modules"].append(
+            {
+                "module": pipeline_step,
+                "commands": total_params,
+                "command_dict": command_dict,
+                "short_name": acronym,
+                "available": (
+                    "software_on"
+                    if pipeline_step in params_df.module.values
+                    else "software_off"
+                ),
+            }
+        )
+
+    return node_info
+
+
+############ MOVE REPORT SORTER OUT OF UTILITIES VIEWS ############
+
+
 class ReportList:
     def __init__(self, reports: List[FinalReport]):
         self.reports = [FinalReportWrapper(report) for report in reports]
@@ -1349,6 +1647,7 @@ class ReportList:
             )
             report.private_reads = report_data.private_reads
             report.data_exists = report_data.data_exists
+            report.found_in_runs = list(report_data.found_in.all())
 
         return self
     
@@ -1405,6 +1704,14 @@ class ReportAggregateEmpty:
     @property
     def n_reports_analyzed(self):
         return 0
+    
+    @property
+    def report_groups(self):
+        return ReportGroup.objects.none()
+
+    @property
+    def private_reads_available(self):
+        return False
 
 
 class ReportSorter:
@@ -1421,8 +1728,8 @@ class ReportSorter:
         report_layout_params: LayoutParams,
         force=False,
         level=0,
+        filter = True
     ):
-        self.reports: List[FinalReport] = reports
         self.sample = sample
         self.analysis_empty = False
         self.max_error_rate = 0
@@ -1430,6 +1737,13 @@ class ReportSorter:
         self.max_mapped_prop = 0
         self.max_coverage = 0
         self.max_windows_covered = 1
+        self.report_layout_params = report_layout_params
+
+        if filter:
+            reports = self.filter_reports(reports)
+          
+        self.reports: List[FinalReport] = reports
+
         self.error_rate_available = self.assess_error_rate_available()
         self.quality_avg_available = self.assess_quality_avg_available()
         self.assess_max_mapped_prop()
@@ -1446,17 +1760,11 @@ class ReportSorter:
                 self.report_dict[report.accid] = report
             else:
                 self.excluded_dict[report.accid] = report
-
+         
         self.level = level
 
-        self.reports_available = len(reports) > 0
-
-        self.media_dir = sample.media_dir
-
-        self.metadata_df = self.prep_metadata_df()
-        self.fasta_files = self.metadata_df.file.tolist()
-
         self.clustering_model_type = TelevirParameters.get_clustering_model(self.sample.project.pk) 
+        self.metadata_df = self.prep_metadata_df()
 
         self.overlap_manager = ReadOverlapManager(
             self.metadata_df,
@@ -1468,43 +1776,97 @@ class ReportSorter:
             clustering_model_type=self.clustering_model_type,
         )
 
-        self.all_clades_df_path = os.path.join(self.media_dir, self.all_clade_filename)
-
-        self.analysis_df_path = os.path.join(
-            self.media_dir,
-            self.analysis_filename.format(
-                report_layout_params.shared_proportion_threshold
-            ),
-        )
-
-        self.tree_plot_path = self.overlap_manager.tree_plot_path
-        #
-        self.tree_plot_exists = os.path.exists(self.tree_plot_path)
-        self.tree_plot_path = "/media/" + self.tree_plot_path.split("media/")[-1]
-
-        self.overlap_heatmap_exists = os.path.exists(
-            self.overlap_manager.overlap_matrix_plot_path
-        )
-        self.overlap_heatmap_path = (
-            "/media/"
-            + self.overlap_manager.overlap_matrix_plot_path.split("media/")[-1]
-        )
-        self.overlap_pca_exists = os.path.exists(
-            self.overlap_manager.overlap_pca_plot_path
-        )
-        self.overlap_pca_path = (
-            "/media/" + self.overlap_manager.overlap_pca_plot_path.split("media/")[-1]
-        )
+        self.fasta_files = self.metadata_df.file.tolist()
+        self.reports_available = len(self.report_dict) > 0 or len(self.excluded_dict) > 0
+        self.fasta_files = self.metadata_df.file.tolist()
 
         #####################################
         #####################################
         self.logger = logging.getLogger(__name__)
         self.logger.info("ReportSorter: {}".format(self.media_dir))
         self.logger.setLevel(logging.DEBUG)
+
+
+    @property
+    def media_dir(self):
+        return self.sample.media_dir
+
+    @property
+    def all_clades_df_path(self):
+        return os.path.join(self.media_dir, self.all_clade_filename)
+
+    @property
+    def analysis_df_path(self):
+        return os.path.join(
+            self.media_dir,
+            self.analysis_filename.format(
+            self.report_layout_params.shared_proportion_threshold
+            ),
+        )
+
+    @property
+    def tree_plot_path(self):
+        path = self.overlap_manager.tree_plot_path
+        if os.path.exists(path):
+            return "/media/" + path.split("media/")[-1]
+        return path
+
+    @property
+    def tree_plot_exists(self):
+        return os.path.exists(self.overlap_manager.tree_plot_path)
+
+    @property
+    def overlap_heatmap_path(self):
+        path = self.overlap_manager.overlap_matrix_plot_path
+        if os.path.exists(path):
+            return "/media/" + path.split("media/")[-1]
+        return path
+
+    @property
+    def overlap_heatmap_exists(self):
+        return os.path.exists(self.overlap_manager.overlap_matrix_plot_path)
+
+    @property
+    def overlap_pca_path(self):
+        path = self.overlap_manager.overlap_pca_plot_path
+        if os.path.exists(path):
+            return "/media/" + path.split("media/")[-1]
+        return path
+
+    @property
+    def overlap_pca_exists(self):
+        return os.path.exists(self.overlap_manager.overlap_pca_plot_path)    
     
     @property
     def sort_performed(self):
         return self.analysis_empty == False
+
+    @property
+    def project(self):
+        if self.sample.project is None:
+            raise ValueError("Sample has no associated project.")
+        return self.sample.project
+    
+
+    def filter_reports(self, reports: List[FinalReport]):
+        """
+        Description filter based on settings flagsa"""
+        from django.db.models import Q
+
+        flags = TelevirParameters.get_report_filters(self.project.pk)
+        queries= []
+
+        if not flags:
+            return reports
+
+        for flag in flags:
+            queries.append(Q(description__icontains=flag))
+
+        if queries:
+            queries = Q(*queries, _connector=Q.OR)
+            reports = [report for report in reports if FinalReport.objects.filter(pk=report.pk).exclude(queries).exists()]
+                
+        return reports
 
     def build_tree(self):
         if self.reports_available:
@@ -1840,10 +2202,11 @@ class ReportSorter:
         register in table
         """
 
-
+        print("Registering report aggregate for sample: {}".format(self.sample.pk))
         self.sort_reports_save()
 
         sorted_reports = self.get_reports_compound()
+        print("Sorted reports: {}".format([report.name for report in sorted_reports]))
         excluded_reports_exist = self.check_excluded_exist()
         empty_reports = self.get_reports_empty()
 
@@ -1851,19 +2214,18 @@ class ReportSorter:
             if len(empty_reports.group_list) > 0:
                 sorted_reports.append(empty_reports)
 
-
         clade_heatmap_json = self.clade_heatmap_json(
             to_keep=[report_group.name for report_group in sorted_reports]
         )
+        print("Clade heatmap JSON: {}".format(clade_heatmap_json))
         #########
         private_reads_available = False
         for group in sorted_reports:
             if group.reports_have_private_reads():
                 private_reads_available = True
                 break
-
-        from django.db import transaction
-        from pathogen_identification.models import ReferenceTaxid
+        
+        print("Private reads available: {}".format(private_reads_available))
 
         with transaction.atomic():
             report_aggregate = ReportAggregate.objects.create(
@@ -1876,7 +2238,7 @@ class ReportSorter:
                 max_mapped_proportion = self.max_mapped_prop,
                 max_coverage = self.max_coverage,
                 max_windows_covered = self.max_windows_covered,
-                shared_proportion_threshold = report_layout_params.shared_proportion_threshold,
+                _shared_proportion_threshold = report_layout_params.shared_proportion_threshold,
                 tree_plot_path = self.tree_plot_path,
                 tree_plot_exists = self.tree_plot_exists,
                 overlap_heatmap_path = self.overlap_heatmap_path,
@@ -2300,20 +2662,57 @@ class ReportSorter:
 
         return report_group
 
- 
+
+def run_reference_overlap_analysis(sample: PIProject_Sample, parameter_set: ParameterSet):
+    final_reports = FinalReport.objects.filter(sample=sample).order_by(
+        "-coverage"
+    )
+    #
+    report_layout_params = TelevirParameters.get_report_layout_params(
+        project_pk=parameter_set.project.pk
+    )
+
+    if final_reports.exists() is False:
+        return
+
+
+    runs = RunMain.objects.filter(parameter_set=parameter_set).exclude(run_type=RunMain.RUN_TYPE_STORAGE)
+    
+    for run in runs:
+
+        final_reports_run = FinalReport.objects.filter(
+            sample=parameter_set.sample, run=run
+        ).order_by("-coverage")
+        #
+        report_sorter = ReportSorter(
+            parameter_set.sample, final_reports_run, report_layout_params, filter=True
+        )
+        report_sorter.sort_reports_save()
+        report_sorter.reports_aggregate_register(report_layout_params, run)
+
+
+    final_reports = final_report_best_cov_by_accid(final_reports)
+    report_sorter = ReportSorter(
+        parameter_set.sample, final_reports, report_layout_params, filter=True
+    )
+    report_sorter.build_tree()
+    report_sorter.sort_reports_save()
+    report_sorter.reports_aggregate_register(report_layout_params)
+
+
 def calculate_reports_overlaps(sample: PIProject_Sample, force=False):
     """
     calculate reports overlaps
     """
     final_reports = FinalReport.objects.filter(sample=sample)
+    print("Number of final reports: {}".format(final_reports.count()))
     report_layout_params = TelevirParameters.get_report_layout_params(
         project_pk=sample.project.pk
     )
 
     final_reports = final_report_best_cov_by_accid(final_reports)
-
     report_sorter = ReportSorter(
-        sample, final_reports, report_layout_params, force=force
+        sample, final_reports, report_layout_params, force=force, filter=True
     )
 
     report_sorter.reports_aggregate_register(report_layout_params)

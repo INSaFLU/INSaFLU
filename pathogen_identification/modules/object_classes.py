@@ -522,17 +522,25 @@ class Read_class:
         self.ps_pk = ps_pk
 
         self.base_filename = self.determine_file_name(filepath)
-        self.clean_exo = None
-        self.clean = os.path.join(clean_dir, self.base_filename + ".clean.fastq.gz")
-        self.enriched_exo = None
+        self.clean_exo: str | None = None
+        self.clean_filepath = os.path.join(clean_dir, self.base_filename + ".clean.fastq.gz")
+        self.enriched_exo: str | None = None
+        self.enriched_excluded = os.path.join(
+            enriched_dir, self.base_filename + ".enriched_excluded.fastq.gz"
+        )
         self.enriched = os.path.join(
             enriched_dir, self.base_filename + ".enriched.fastq.gz"
         )
         self.depleted_exo = None
+        self.depleted_excluded = os.path.join(
+            depleted_dir, self.base_filename + ".depleted_excluded.fastq.gz"
+        )
         self.depleted = os.path.join(
             depleted_dir, self.base_filename + ".depleted.fastq.gz"
         )
         self.current_status = "raw"
+        self.is_enriched = False
+        self.is_depleted = False
         self.read_number_raw = self.get_current_fastq_read_number()
         self.read_number_clean = 0
         self.read_number_enriched = 0
@@ -543,7 +551,7 @@ class Read_class:
         self.history = [self.current]
 
         self.logger.info(f"Read_class initialized: {self.filepath}")
-        self.logger.info(f"Read_class initialized: {self.clean}")
+        self.logger.info(f"Read_class initialized: {self.clean_filepath}")
         self.logger.info(f"Read_class initialized: {self.enriched}")
         self.logger.info(f"Read_class initialized: {self.depleted}")
 
@@ -560,29 +568,45 @@ class Read_class:
         self.prefix = new_prefix
         new_clean = os.path.join(clean_dir, self.base_filename + ".clean.fastq.gz")
 
-        if os.path.isfile(self.clean):
-            if new_clean != self.clean:
-                self.create_link(self.clean, new_clean)
-        self.clean = new_clean
+        if os.path.isfile(self.clean_filepath):
+            if new_clean != self.clean_filepath:
+                self.create_link(self.clean_filepath, new_clean)
+        self.clean_filepath = new_clean
 
         new_enriched = os.path.join(
             enriched_dir, self.base_filename + ".enriched.fastq.gz"
         )
+        new_enriched_excluded = os.path.join(
+            enriched_dir, self.base_filename + ".enriched_excluded.fastq.gz"
+        )
         if os.path.isfile(self.enriched):
             if new_enriched != self.enriched:
                 self.create_link(self.enriched, new_enriched)
+        if os.path.isfile(self.enriched_excluded):
+            if new_enriched_excluded != self.enriched_excluded:
+                self.create_link(self.enriched_excluded, new_enriched_excluded)
+        
         self.enriched = new_enriched
+        self.enriched_excluded = new_enriched_excluded
 
         new_depleted = os.path.join(
             depleted_dir, self.base_filename + ".depleted.fastq.gz"
         )
+        new_depleted_excluded = os.path.join(
+            depleted_dir, self.base_filename + ".depleted_excluded.fastq.gz"
+        )
         if os.path.isfile(self.depleted):
             if new_depleted != self.depleted:
                 self.create_link(self.depleted, new_depleted)
+        if os.path.isfile(self.depleted_excluded):
+            if new_depleted_excluded != self.depleted_excluded:
+                self.create_link(self.depleted_excluded, new_depleted_excluded)
+
         self.depleted = new_depleted
+        self.depleted_excluded = new_depleted_excluded
 
         if self.current_status == self.STATUS_CLEAN:
-            self.current = self.clean
+            self.current = self.clean_filepath
         elif self.current_status == self.STATUS_ENRICHED:
             self.current = self.enriched
         elif self.current_status == self.STATUS_DEPLETED:
@@ -684,16 +708,20 @@ class Read_class:
         """
         self.history.append(self.current)
 
-    def enrich(self, read_list):
+    def enrich(self, read_list_to_keep):
         """
         filter reads and set current status to enriched.
         """
 
         reads_start = self.get_current_fastq_read_number()
+        current_reads = self.get_read_names_fastq()
+        read_list_exclude = list(set(current_reads) - set(read_list_to_keep))
 
-        if len(read_list) > 0:
-            self.read_filter_move(read_list, self.enriched)
-            self.is_enriched()
+        if len(read_list_to_keep) > 0:
+            self.read_filter_move(read_list_exclude, self.enriched_excluded)
+            self.read_filter_move(read_list_to_keep, self.enriched)
+            self.set_enriched()
+            self.is_enriched = True
 
         reads_end = self.get_current_fastq_read_number()
 
@@ -708,25 +736,40 @@ class Read_class:
 
         read_list_to_keep = list(set(current_reads) - set(read_list))
 
-        if len(read_list) > 0:
+        if len(read_list_to_keep) > 0:
+            self.read_filter_move(read_list, self.depleted_excluded)
             self.read_filter_move(read_list_to_keep, self.depleted)
             self.remove_duplicate_reads()
-            self.is_depleted()
+            self.set_depleted()
+            self.is_depleted = True
 
         reads_end = self.get_current_fastq_read_number()
 
         self.depleted_read_number = reads_start - reads_end
 
-    def is_clean(self):
+    def clean(self):
+        """
+        move and set current status to clean.
+        """
+        
+        if not self.exists:
+            return
+
+        if os.path.isfile(self.clean_filepath) is False:
+            shutil.copy(self.current, self.clean_filepath)
+
+        self.set_clean()
+
+    def set_clean(self):
         """
         Set current status to clean.
         """
-        self.current = self.clean
+        self.current = self.clean_filepath
         self.read_number_clean = self.get_current_fastq_read_number()
         self.current_status = self.STATUS_CLEAN
         self.filepath = os.path.dirname(self.current)
 
-    def is_enriched(self):
+    def set_enriched(self):
         """
         Set current status to enriched.
         """
@@ -736,7 +779,7 @@ class Read_class:
         self.filepath = os.path.dirname(self.current)
         self.read_number_filtered = self.read_number_enriched
 
-    def is_depleted(self):
+    def set_depleted(self):
         """
         Set current status to depleted.
         """
@@ -810,38 +853,6 @@ class Read_class:
             os.remove(self.current)
             os.rename(temp_fq_gz, self.current)
 
-    def clean_read_names_old(self):
-        """
-        Clean read names in current fastq file.
-        """
-
-        if not self.exists:
-            return
-
-        temp_fq = os.path.join(
-            os.path.dirname(self.current), f"temp_clean_{randint(1,1000)}.fastq"
-        )
-        temp_fq_gz = temp_fq + ".gz"
-
-        cmd_unzip = "gunzip -c %s > %s" % (self.current, temp_fq)
-
-        cmd = [
-            "sed",
-            "-i",
-            "'/^[@+]/ s/\/[12]$//g'",
-            temp_fq,
-        ]
-
-        cmd_zip = "bgzip %s" % temp_fq
-
-        self.cmd.run_bash(cmd_unzip)
-        self.cmd.run_bash(cmd)
-        self.cmd.run(cmd_zip)
-
-        if os.path.isfile(temp_fq_gz) and os.path.getsize(temp_fq_gz) > 100:
-            os.remove(self.current)
-            os.rename(temp_fq_gz, self.current)
-
     def remove_duplicate_reads(self):
         """
         Remove duplicate reads from current fastq file.
@@ -866,13 +877,13 @@ class Read_class:
         """
         Get cached number of reads in current fastq file."""
 
-        if self.current_status == "raw":
+        if self.current_status == self.STATUS_RAW:
             return self.read_number_raw
-        elif self.current_status == "clean":
+        elif self.current_status == self.STATUS_CLEAN:
             return self.read_number_clean
-        elif self.current_status == "enriched":
+        elif self.current_status == self.STATUS_ENRICHED:
             return self.read_number_enriched
-        elif self.current_status == "depleted":
+        elif self.current_status == self.STATUS_DEPLETED:
             return self.read_number_depleted
         else:
             return 0
@@ -881,29 +892,47 @@ class Read_class:
         """
         Export reads to directory.
         """
+        print("##################### Exporting reads to directory: %s" % directory)
         if not self.exists:
             return
 
         if not os.path.isdir(directory):
             os.makedirs(directory)
+        
+        print("# Exporting reads to: %s" % directory)
+        print("# Current reads: %s" % self.current)
 
         final_current_file = os.path.join(directory, os.path.basename(self.current))
-
+        print("# Exporting reads to: %s" % final_current_file)
+        print(os.path.exists(final_current_file))
+        print(os.path.exists(self.current))
         if os.path.exists(self.current):
             if os.path.exists(final_current_file) is False:
-
                 shutil.copy(self.current, directory)
 
         self.current = final_current_file
 
+        print("current status: %s" % self.current_status)
+
         if self.current_status == self.STATUS_CLEAN:
-            self.clean = os.path.join(directory, os.path.basename(self.clean))
+            self.clean_filepath = os.path.join(directory, os.path.basename(self.clean_filepath))
 
         if self.current_status == self.STATUS_ENRICHED:
             self.enriched = os.path.join(directory, os.path.basename(self.enriched))
+            if os.path.exists(self.enriched_excluded):
+                final_excluded_file = os.path.join(directory, os.path.basename(self.enriched_excluded))
+                if os.path.exists(final_excluded_file) is False:
+                    shutil.copy(self.enriched_excluded, directory)
+                self.enriched_excluded = os.path.join(directory, os.path.basename(self.enriched_excluded))
 
         if self.current_status == self.STATUS_DEPLETED:
             self.depleted = os.path.join(directory, os.path.basename(self.depleted))
+            if os.path.exists(self.depleted_excluded):
+                final_excluded_file = os.path.join(directory, os.path.basename(self.depleted_excluded))
+                if os.path.exists(final_excluded_file) is False:
+                    shutil.copy(self.depleted_excluded, directory)
+                self.depleted_excluded = os.path.join(directory, os.path.basename(self.depleted_excluded))
+
 
         self.filepath = self.current
 
@@ -941,7 +970,7 @@ class Sample_runClass:
         threads: int = 1,
     ) -> None:
         self.cmd = RunCMD(
-            bin, prefix="sample", task="housekeeping", logdir=os.path.dirname(r1.clean)
+            bin, prefix="sample", task="housekeeping", logdir=os.path.dirname(r1.clean_filepath)
         )
         self.r1 = r1
         self.r2 = r2
@@ -954,7 +983,7 @@ class Sample_runClass:
         self.input = input
         self.threads = threads
 
-        self.QCdir = os.path.dirname(self.r1.clean)
+        self.QCdir = os.path.dirname(self.r1.clean_filepath)
 
         self.reads_before_processing = self.r1.read_number_raw + self.r2.read_number_raw
 
@@ -1236,7 +1265,7 @@ class SoftwareUnit:
         return ("", "", "")
 
     @staticmethod
-    def find_enriched_reads(ps_pk: int) -> Tuple[str, str]:
+    def find_enriched_reads(ps_pk: int) -> Tuple[str, str, str, str]:
         """
         Find reads
         """
@@ -1260,15 +1289,26 @@ class SoftwareUnit:
                     else ""
                 )
 
-                return (processed_reads_r1, processed_reads_r2)
+                processed_excluded_r1 = (
+                    read_register.enriched_excluded_reads_r1
+                    if read_register.enriched_excluded_reads_r1
+                    else ""
+                )
+                processed_excluded_r2 = (
+                    read_register.enriched_excluded_reads_r2
+                    if read_register.enriched_excluded_reads_r2
+                    else ""     
+                )
+
+                return (processed_reads_r1, processed_reads_r2, processed_excluded_r1, processed_excluded_r2)
 
             except RunReadsRegister.DoesNotExist:
                 continue
 
-        return ("", "")
+        return ("", "", "", "")
 
     @staticmethod
-    def find_depleted_reads(ps_pk: int) -> Tuple[str, str]:
+    def find_depleted_reads(ps_pk: int) -> Tuple[str, str, str, str]:
         """
         Find reads
         """
@@ -1290,12 +1330,23 @@ class SoftwareUnit:
                     else ""
                 )
 
-                return (processed_reads_r1, processed_reads_r2)
+                processed_excluded_r1 = (
+                    read_register.depleted_excluded_reads_r1
+                    if read_register.depleted_excluded_reads_r1
+                    else ""
+                )
+                processed_excluded_r2 = (
+                    read_register.depleted_excluded_reads_r2
+                    if read_register.depleted_excluded_reads_r2
+                    else ""
+                )
+
+                return (processed_reads_r1, processed_reads_r2, processed_excluded_r1, processed_excluded_r2)
 
             except RunReadsRegister.DoesNotExist:
                 continue
 
-        return ("", "")
+        return ("", "", "", "")
 
     @staticmethod
     def enriched_read_number(ps_pk: int) -> int:
@@ -1357,7 +1408,7 @@ class SoftwareUnit:
         """
 
         for leaf_pk in self.leaves:
-            enriched_r1, enriched_r2 = self.find_enriched_reads(leaf_pk)
+            enriched_r1, enriched_r2, _, _ = self.find_enriched_reads(leaf_pk)
 
             if self.check_return_reads(enriched_r1, enriched_r2):
                 return True
@@ -1370,36 +1421,36 @@ class SoftwareUnit:
         """
 
         for leaf_pk in self.leaves:
-            depleted_r1, depleted_r2 = self.find_depleted_reads(leaf_pk)
+            depleted_r1, depleted_r2, _, _ = self.find_depleted_reads(leaf_pk)
 
             if self.check_return_reads(depleted_r1, depleted_r2):
                 return True
 
         return False
 
-    def retrieve_enriched_reads(self) -> Tuple[str, str]:
+    def retrieve_enriched_reads(self) -> Tuple[str, str, str, str]:
         """
         Retrieve enriched reads
         """
 
         for leaf_pk in self.leaves:
-            enriched_r1, enriched_r2 = self.find_enriched_reads(leaf_pk)
+            enriched_r1, enriched_r2, processed_excluded_r1, processed_excluded_r2= self.find_enriched_reads(leaf_pk)
             if self.check_return_reads(enriched_r1, enriched_r2):
-                return (enriched_r1, enriched_r2)
+                return (enriched_r1, enriched_r2, processed_excluded_r1, processed_excluded_r2)
 
-        return ("", "")
+        return ("", "", "", "")
 
-    def retrieve_depleted_reads(self) -> Tuple[str, str]:
+    def retrieve_depleted_reads(self) -> Tuple[str, str, str, str]:
         """
         Retrieve depleted reads
         """
 
         for leaf_pk in self.leaves:
-            depleted_r1, depleted_r2 = self.find_depleted_reads(leaf_pk)
+            depleted_r1, depleted_r2, depleted_excluded_r1, depleted_excluded_r2 = self.find_depleted_reads(leaf_pk)
             if self.check_return_reads(depleted_r1, depleted_r2):
-                return (depleted_r1, depleted_r2)
+                return (depleted_r1, depleted_r2, depleted_excluded_r1, depleted_excluded_r2)
 
-        return ("", "")
+        return ("", "", "", "")
 
     def retrieve_qc_reads(self) -> Tuple[str, str]:
         """

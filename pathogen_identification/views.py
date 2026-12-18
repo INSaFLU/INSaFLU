@@ -12,12 +12,13 @@ from braces.views import FormValidMessageMixin, LoginRequiredMixin
 from django import forms
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.files.temp import NamedTemporaryFile
 from django.db import transaction
-from django.db.models import Q, Count
+from django.db.models import Q
 from django.http import (FileResponse, Http404, HttpResponse,
-                         HttpResponseNotFound, HttpResponseRedirect,
-                         JsonResponse)
+                         HttpResponseForbidden, HttpResponseNotFound,
+                         HttpResponseRedirect, JsonResponse)
 from django.http.response import HttpResponse
 from django.shortcuts import render
 from django.template.defaultfilters import pluralize
@@ -54,7 +55,8 @@ from pathogen_identification.models import (ContigClassification, FinalReport,
                                             ReferenceSourceFileMap,
                                             ReportAggregate, ReportGroup,
                                             RunAssembly, RunDetail, RunMain,
-                                            RunRemapMain, Sample, SoftwareTree,
+                                            RunReadsRegister, RunRemapMain,
+                                            Sample, SoftwareTree,
                                             TelefluMapping, TeleFluProject,
                                             TeleFluSample, TelevirRunQC)
 from pathogen_identification.modules.object_classes import RunQC_report
@@ -63,7 +65,6 @@ from pathogen_identification.tables import (AddedReferenceTable,
                                             CompoundReferenceScore,
                                             ContigTable, ProjectTable,
                                             RawReferenceTable,
-                                            RawReferenceTable_Basic,
                                             ReferenceSourceFileTable,
                                             ReferenceSourceTable, RunMainTable,
                                             RunMappingTable, SampleTableOne,
@@ -85,23 +86,13 @@ from pathogen_identification.utilities.utilities_pipeline import (
     Parameter_DB_Utility, SoftwareTreeUtils)
 from pathogen_identification.utilities.utilities_views import (
     EmptyRemapMain, RawReferenceUtils, ReportAggregateEmpty, ReportList,
-    RunMainWrapper, SampleReadsRetrieve, recover_assembly_contigs)
+    RunMainWrapper, SampleReadsRetrieve, SampleReferenceManager,
+    recover_assembly_contigs, remove_pre_static, summarize_reports)
 from settings.constants_settings import ConstantsSettings as CS
 from utils.process_SGE import ProcessSched
 from utils.software import Software
 from utils.support_django_template import get_link_for_dropdown_item
-from utils.utils import ShowInfoMainPage, Utils, PathUtils
-
-
-def remove_pre_static(path: str) -> str:
-    cwd = os.getcwd()
-    if path.startswith(cwd):
-        path = path[len(cwd) :]
-
-    path = path.replace(STATIC_ROOT, STATIC_URL)
-    path = path.replace(MEDIA_ROOT, MEDIA_URL)
-    # path = mark_safe(path)
-    return path
+from utils.utils import PathUtils, ShowInfoMainPage, Utils
 
 
 def process_query_string(query_string: Optional[str]):
@@ -189,7 +180,7 @@ class IGVform(forms.Form):
 
 
 class download_form(forms.Form):
-    file_path = forms.CharField(max_length=300)
+    file_path = forms.CharField(max_length=1000)
 
     class Meta:
         widgets = {
@@ -431,7 +422,7 @@ class PathId_ProjectsView(BaseBreadcrumbMixin, LoginRequiredMixin, ListView):
         context = super(PathId_ProjectsView, self).get_context_data(**kwargs)
         tag_search = "search_projects"
         query_set = Projects.objects.filter(
-            owner__id=self.request.user.id, is_deleted=False
+            owner__id=self.request.user.id, is_deleted=False, is_profile= False
         ).order_by("-creation_date")
 
         if self.request.GET.get(tag_search) != None and self.request.GET.get(
@@ -442,8 +433,6 @@ class PathId_ProjectsView(BaseBreadcrumbMixin, LoginRequiredMixin, ListView):
                 Q(name__icontains=self.request.GET.get(tag_search))
                 | Q(project_samples__name__icontains=query_string)
             ).distinct()
-        
-
 
         table = ProjectTable(query_set)
 
@@ -949,25 +938,6 @@ class MainPage(BaseBreadcrumbMixin, LoginRequiredMixin, generic.CreateView):
             query_set = query_set.filter(Q(name__icontains=query_string)).distinct()
 
         # Precompute per-sample running/queued/finished run counts to avoid N+1 queries
-        run_counts_qs = (
-            RunMain.objects.filter(sample__in=query_set)
-            .values("sample")
-            .annotate(
-                running=Count("pk", filter=Q(status=RunMain.STATUS_RUNNING)),
-                queued=Count("pk", filter=Q(status=RunMain.STATUS_QUEUED)),
-                finished=Count("pk", filter=Q(status=RunMain.STATUS_FINISHED)),
-            )
-        )
-        
-        run_map = {item["sample"]: item for item in run_counts_qs}
-        # Attach precomputed counts onto each sample object used by the table renderer
-        for s in query_set:
-            counts = run_map.get(s.pk, {})
-            s._proc_running = counts.get("running", 0)
-            s._proc_queued = counts.get("queued", 0)
-            s._proc_finished = counts.get("finished", 0)
-
-
         samples = SampleTableOne(query_set)
 
         ### set the check_box
@@ -1045,58 +1015,8 @@ class MainPage(BaseBreadcrumbMixin, LoginRequiredMixin, generic.CreateView):
         return context
 
 
-def excise_paths_leaf_last(string_with_paths):
-    """
-    if the string has paths, find / and return the last
-    """
-    split_space = string_with_paths.split(" ")
-    new_string = ""
-    if len(split_space) > 1:
-        for word in split_space:
-            new_word = word
-            if "/" in word:
-                new_word = word.split("/")[-1]
-            new_string += new_word + " "
-        return new_string
-    else:
-        return string_with_paths
 
-
-def teleflu_node_info(node, params_df, node_pk):
-    node_info = {
-        "pk": node_pk,
-        "node": node,
-        "modules": [],
-    }
-
-    for pipeline_step in CS.vect_pipeline_televir_workflows_display:
-        acronym = [x[0] for x in pipeline_step.split(" ")]
-        acronym = "".join(acronym).upper()
-        params = params_df[params_df.module == pipeline_step].to_dict("records")
-        if params:  # if there are parameters for this module
-            software = params[0].get("software")
-            software = software.split("_")[0]
-
-            params = params[0].get("value")
-            params = excise_paths_leaf_last(params)
-            params = f"{software} {params}"
-        else:
-            params = ""
-
-        node_info["modules"].append(
-            {
-                "module": pipeline_step,
-                "parameters": params,
-                "short_name": acronym,
-                "available": (
-                    "software_on"
-                    if pipeline_step in params_df.module.values
-                    else "software_off"
-                ),
-            }
-        )
-
-    return node_info
+from pathogen_identification.utilities.utilities_views import teleflu_node_info
 
 
 class TelefluProjectView(BaseBreadcrumbMixin, LoginRequiredMixin, generic.CreateView):
@@ -1135,7 +1055,7 @@ class TelefluProjectView(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Create
             teleflu_project.televir_project.pk
         )
         self.kwargs["teleflu_project_name"] = (
-            f"Focus: {teleflu_project.raw_reference.description_first}"
+            f"Focus: {teleflu_project.raw_reference.display_description}"
         )
 
     def get_context_data(self, **kwargs):
@@ -1194,8 +1114,7 @@ class TelefluProjectView(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Create
             if available_path_nodes[node].pk in existing_mapping_pks:
                 continue
 
-            node_pk = available_path_nodes[node].pk
-            node_info = teleflu_node_info(node, params_df, node_pk)
+            node_info = teleflu_node_info(params_df, available_path_nodes[node])
             workflows.append(node_info)
 
         context["insaflu_connection_exists"] = (
@@ -1208,12 +1127,145 @@ class TelefluProjectView(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Create
         context["teleflu_project_pk"] = teleflu_project_pk
         context["project_name"] = televir_project.name
         context["focus_teleflu"] = (
-            f"Focus: {this_project.raw_reference.description_first}"
+            f"Focus: {this_project.raw_reference.display_description}"
         )
         context["nav_project"] = True
         ###
 
         return context
+
+
+def first_fai_sequence(fai_path):
+    """
+    Return the name of the first sequence listed in a FASTA index (.fai), or None
+    """
+    try:
+        with open(fai_path) as fai:
+            first_line = fai.readline().strip()
+    except OSError:
+        return None
+    return first_line.split("\t")[0] if first_line else None
+
+
+class TelefluExcizedMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.TemplateView):
+    """
+    Teleflu Mapping IGV
+    """
+
+    template_name = "pathogen_identification/teleflu_mapping_igv.html"
+
+    add_home = True
+
+    @cached_property
+    def crumbs(self):
+        return [
+            ("Projects Index", reverse("project-index")),
+            ("TELEVIR Projects", reverse("PIprojects_main")),
+            (
+                self.kwargs["project_name"],
+                reverse("PIproject_samples", kwargs={"pk": self.kwargs["project_index"]}),
+            ),
+            (
+                self.kwargs["teleflu_project_name"],
+                reverse("teleflu_project", args=[self.kwargs["pk"]]),
+            ),
+            (
+                self.kwargs["mapping_id"] + " (Excized)",
+                "",
+            ),
+        ]
+
+    def setup(self, request, *args, **kwargs):
+        super(TelefluExcizedMappingIGV, self).setup(request, *args, **kwargs)
+
+        teleflu_mapping_pk = int(self.kwargs["pk"])
+        teleflu_mapping = TelefluMapping.objects.get(pk=teleflu_mapping_pk)
+        project_name = teleflu_mapping.teleflu_project.televir_project.name
+        self.kwargs["project_name"] = project_name
+        self.kwargs["project_index"] = (
+            teleflu_mapping.teleflu_project.televir_project.pk
+        )
+        self.kwargs["teleflu_project_name"] = (
+            f"Focus: {teleflu_mapping.teleflu_project.raw_reference.display_description}"
+        )
+        self.kwargs["mapping_id"] = f"IGV Mapping Workflow {teleflu_mapping.leaf.id_str}"
+
+    def get_context_data(self, **kwargs):
+        context = super(TelefluExcizedMappingIGV, self).get_context_data(**kwargs)
+        televir_bioinf = TelevirBioinf()
+
+        teleflu_mapping_pk = int(self.kwargs["pk"])
+        teleflu_mapping = TelefluMapping.objects.get(pk=teleflu_mapping_pk)
+        teleflu_project = teleflu_mapping.teleflu_project
+
+        if teleflu_project is None:
+            context["igv_error"] = "Teleflu project not found for this mapping."
+            return context
+        
+        televir_project_index = teleflu_project.televir_project.pk
+
+        ### get reference
+        if teleflu_project.raw_reference is None:
+            context["igv_error"] = "No reference is associated with this project."
+            return context
+        
+        teleflu_reference = teleflu_project.raw_reference
+
+        if teleflu_reference.file_path is None:
+            context["igv_error"] = "Reference file is missing for this project."
+            return context
+        from pathogen_identification.models import (TeleFluExcizedBam,
+                                                    TeleFluMappingExcized)
+        teleflu_excized = TeleFluMappingExcized.objects.get(teleflu_mapping=teleflu_mapping)
+        
+
+        reference_file = teleflu_excized.excized_reference
+        reference_index = reference_file + ".fai"
+        if os.path.exists(reference_index) is False:
+            televir_bioinf.index_fasta(reference_file)
+        locus = first_fai_sequence(reference_index)
+        reference_file = remove_pre_static(reference_file)
+        reference_index = remove_pre_static(reference_index)
+        # televir_reference
+        teleflu_refs = teleflu_project.televir_references
+
+        igv_genome_options = {
+            "reference": reference_file,
+            "reference_index": reference_index,
+            "reference_name": teleflu_reference.description,
+            "locus": locus,
+        }
+
+        # samples
+        televir_excized_samples = TeleFluExcizedBam.objects.filter(teleflu_mapping_excized=teleflu_excized)
+        sample_dict = {}
+
+        ### get sample files
+        for mapping in televir_excized_samples:
+            sample = mapping.teleflu_sample
+            sample_dict[sample.pk] = {
+                "name": sample.televir_sample.name,
+                "bam_file": remove_pre_static(mapping.excized_bam),
+                "bam_file_index": remove_pre_static(mapping.excized_bam_index),
+                "vcf_file": remove_pre_static(mapping.excized_vcf),
+                "sample": sample,
+            }
+
+        igv_genome_options["reference"] = reference_file
+        igv_genome_options["reference_index"] = reference_index
+
+        context["igv_genome"] = igv_genome_options
+        context["samples"] = sample_dict
+        context["project"] = teleflu_mapping.teleflu_project.name
+        context["project_index"] = televir_project_index
+        context["teleflu_project_index"] = teleflu_project.pk
+        context["teleflu_project_name"] = (
+            f"Focus: {teleflu_project.raw_reference.display_description}"
+        )
+        context["mapping_id"] = f"IGV Mapping Workflow {teleflu_mapping.leaf.id_str}"
+
+        return context
+
 
 
 class TelefluMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.TemplateView):
@@ -1232,7 +1284,7 @@ class TelefluMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Templat
             ("TELEVIR Projects", reverse("PIprojects_main")),
             (
                 self.kwargs["project_name"],
-                reverse("teleflu_project", args=[self.kwargs["pk"]]),
+                reverse("PIproject_samples", kwargs={"pk": self.kwargs["project_index"]}),
             ),
             (
                 self.kwargs["teleflu_project_name"],
@@ -1249,13 +1301,13 @@ class TelefluMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Templat
 
         teleflu_mapping_pk = int(self.kwargs["pk"])
         teleflu_mapping = TelefluMapping.objects.get(pk=teleflu_mapping_pk)
-        project_name = teleflu_mapping.teleflu_project.name
+        project_name = teleflu_mapping.teleflu_project.televir_project.name
         self.kwargs["project_name"] = project_name
         self.kwargs["project_index"] = (
             teleflu_mapping.teleflu_project.televir_project.pk
         )
         self.kwargs["teleflu_project_name"] = (
-            f"Focus: {teleflu_mapping.teleflu_project.raw_reference.description_first}"
+            f"Focus: {teleflu_mapping.teleflu_project.raw_reference.display_description}"
         )
         self.kwargs["mapping_id"] = f"IGV Mapping Workflow {teleflu_mapping.leaf.id_str}"
 
@@ -1268,23 +1320,27 @@ class TelefluMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Templat
         teleflu_project = teleflu_mapping.teleflu_project
 
         if teleflu_project is None:
-            return False
+            context["igv_error"] = "Teleflu project not found for this mapping."
+            return context
         
         televir_project_index = teleflu_project.televir_project.pk
 
         ### get reference
         if teleflu_project.raw_reference is None:
-            return False
+            context["igv_error"] = "No reference is associated with this project."
+            return context
         
         teleflu_reference = teleflu_project.raw_reference
 
         if teleflu_reference.file_path is None:
-            return False
+            context["igv_error"] = "Reference file is missing for this project."
+            return context
 
         reference_file = teleflu_reference.file_path
         reference_index = reference_file + ".fai"
         if os.path.exists(reference_index) is False:
             televir_bioinf.index_fasta(reference_file)
+        locus = first_fai_sequence(reference_index)
         reference_file = remove_pre_static(reference_file)
         reference_index = remove_pre_static(reference_index)
         # televir_reference
@@ -1294,6 +1350,7 @@ class TelefluMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Templat
             "reference": reference_file,
             "reference_index": reference_index,
             "reference_name": teleflu_reference.description,
+            "locus": locus,
         }
 
         # samples
@@ -1333,6 +1390,7 @@ class TelefluMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Templat
             igv_genome_options["reference_index"] = remove_pre_static(
                 ref_select.fai_file_path
             )
+            igv_genome_options["locus"] = first_fai_sequence(ref_select.fai_file_path)
 
         context["igv_genome"] = igv_genome_options
         context["samples"] = sample_dict
@@ -1340,7 +1398,7 @@ class TelefluMappingIGV(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Templat
         context["project_index"] = televir_project_index
         context["teleflu_project_index"] = teleflu_project.pk
         context["teleflu_project_name"] = (
-            f"Focus: {teleflu_project.raw_reference.description_first}"
+            f"Focus: {teleflu_project.raw_reference.display_description}"
         )
         context["mapping_id"] = f"IGV Mapping Workflow {teleflu_mapping.leaf.id_str}"
 
@@ -1441,12 +1499,14 @@ class INSaFLUMappingIGV(LoginRequiredMixin, generic.TemplateView):
         ### get reference
         teleflu_reference = teleflu_project.raw_reference
         if teleflu_reference is None:
-            return False
+            context["igv_error"] = "No reference is associated with this project."
+            return context
 
         reference_file = teleflu_reference.file_path
         reference_index = reference_file + ".fai"
         if os.path.exists(reference_index) is False:
             televir_bioinf.index_fasta(reference_file)
+        locus = first_fai_sequence(reference_index)
         reference_file = remove_pre_static(reference_file)
         reference_index = remove_pre_static(reference_index)
 
@@ -1454,6 +1514,7 @@ class INSaFLUMappingIGV(LoginRequiredMixin, generic.TemplateView):
             "reference": reference_file,
             "reference_index": reference_index,
             "reference_name": teleflu_project.raw_reference.description,
+            "locus": locus,
         }
 
         # samples
@@ -1496,7 +1557,7 @@ class INSaFLUMappingIGV(LoginRequiredMixin, generic.TemplateView):
         context["project_index"] = televir_project_index
         context["teleflu_project_index"] = teleflu_project.pk
         context["teleflu_project_name"] = (
-            f"Focus: {teleflu_project.raw_reference.description_first}"
+            f"Focus: {teleflu_project.raw_reference.display_description}"
         )
         context["mapping_id"] = f"IGV Mapping Workflow {teleflu_project.pk}"
 
@@ -1585,12 +1646,7 @@ class Sample_main(BaseBreadcrumbMixin, LoginRequiredMixin, generic.CreateView):
                     ParameterSet.STATUS_RUNNING,
                     ParameterSet.STATUS_ERROR,
                 ],
-                run_type__in=[
-                    RunMain.RUN_TYPE_MAP_REQUEST,
-                    RunMain.RUN_TYPE_COMBINED_MAPPING,
-                    RunMain.RUN_TYPE_PANEL_MAPPING,
-                    RunMain.RUN_TYPE_CONTROL_MAPPING
-                ],
+                run_type__in=RunMain.RUN_TYPE_MAPPINGS,
                 status__in=[
                     RunMain.STATUS_DEFAULT,
                     RunMain.STATUS_RUNNING,
@@ -1611,7 +1667,6 @@ class Sample_main(BaseBreadcrumbMixin, LoginRequiredMixin, generic.CreateView):
             sample_name = "sample"
             project_name = "project"
 
-        print(runs)
         wrapped_runs = [RunMainWrapper(run) for run in runs]
         runs_table = RunMainTable(
             wrapped_runs, exclude=("created", "nmapped", "mapping")
@@ -1688,24 +1743,38 @@ def inject_references_filter(request, max_references: int = 30):
         panel = ReferencePanel.objects.get(pk=panel_id)
 
     references = []
-
     if request.GET.get(tag_add_reference) is not None:
         if table_type == "teleflu_reference":
             request_tag = request.GET.get(tag_add_reference)
-            possible_accid = request_tag.split(".")[0]
+            if request_tag == "":
+                return JsonResponse(inject_references([], request, table_type=table_type))
+
+            possible_accid = request_tag.split(".", 1)[0]
+
+            # Build the search ORs, then apply required AND filters (project + exclude)
+            search_q = (
+                Q(accid__icontains=request_tag)
+                | Q(accid__icontains=possible_accid)
+                | Q(taxid__icontains=request_tag)
+                | Q(description__icontains=request_tag)
+            )
+
             try:
-                references = RawReference.objects.filter(
-                    Q(accid__icontains=request.GET.get(tag_add_reference))
-                    | Q(accid__icontains=possible_accid)
-                    | Q(description__icontains=request.GET.get(tag_add_reference))
-                    & ~Q(description__in=["root", "NA"])
-                    & Q(run__project__pk=project_id)
-                ).distinct("accid")
-
+                # apply project filter and description exclusion after the OR group
+                # limit columns/rows to reduce DB load and avoid evaluating the whole queryset
+                raw_qs = (
+                    RawReference.objects.filter(search_q, run__project__pk=project_id)
+                    .exclude(description__in=["root", "NA"])
+                    .order_by("accid")  # required by Postgres when using distinct('accid')
+                    .distinct("accid")
+                )[: max_references]
             except Exception as e:
-                print(e)
 
-            if references.count() == 0:
+                logging.getLogger(__name__).exception("RawReference search failed")
+                raw_qs = RawReference.objects.none()
+
+            # use exists() which is cheaper than count() for presence check
+            if not raw_qs.exists():
                 references = []
             else:
                 reference_utils = RawReferenceUtils(project=project)
@@ -1723,32 +1792,18 @@ def inject_references_filter(request, max_references: int = 30):
                 ).values_list("taxid", flat=True)
 
             try:
+
+                search_q = (
+                    Q(reference_source__description__icontains=request.GET.get(tag_add_reference))
+                    | Q(reference_source__accid__icontains=request.GET.get(tag_add_reference))
+                    | Q(reference_source__taxid__taxid__icontains=request.GET.get(tag_add_reference))
+                    | Q(reference_source_file__file__icontains=request.GET.get(tag_add_reference),
+                        reference_source_file__owner__in=[None, user]  # allow public references only
+                ))
+
                 references = (
                     ReferenceSourceFileMap.objects.filter(
-                        Q(
-                            reference_source__description__icontains=request.GET.get(
-                                tag_add_reference
-                            )
-                        )
-                        | Q(
-                            reference_source__accid__icontains=request.GET.get(
-                                tag_add_reference
-                            )
-                        )
-                        | Q(
-                            reference_source__taxid__taxid__icontains=request.GET.get(
-                                tag_add_reference
-                            )
-                        )
-                        | Q(
-                            reference_source_file__file__icontains=request.GET.get(
-                                tag_add_reference
-                            ),
-                            reference_source_file__owner__in=[
-                                None,
-                                user,
-                            ],  # allow public references only
-                        )
+                        search_q
                     )
                     .exclude(
                         reference_source__taxid__taxid__in=existing_reference_taxids
@@ -2000,7 +2055,9 @@ class ReferenceManagement(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Creat
         context = super().get_context_data(**kwargs)
         user = self.request.user
 
-        tag_search = "search_references"
+        tag_search_name = "search_references_name"
+        tag_search_accid = "search_references_accid"
+        tag_search_taxid = "search_references_taxid"
 
         references = (
             ReferenceSourceFileMap.objects.filter(
@@ -2011,40 +2068,34 @@ class ReferenceManagement(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Creat
             .distinct("reference_source__description", "reference_source__accid")
         )
 
-        if self.request.GET.get(tag_search) != None and self.request.GET.get(
-            tag_search
-        ):
-            query_string = self.request.GET.get(tag_search)
-            query_string = process_query_string(query_string)
+
+        search_queries = []
+        if self.request.GET.get(tag_search_name):
+            search_queries.append(
+                Q(reference_source__description__icontains=process_query_string(self.request.GET.get(tag_search_name))),
+            )
+        if self.request.GET.get(tag_search_accid):
+            search_queries.append(
+                Q(reference_source__accid__icontains=process_query_string(self.request.GET.get(tag_search_accid))),
+            )
+        if self.request.GET.get(tag_search_taxid):
+            search_queries.append(
+                Q(reference_source__taxid__taxid=process_query_string(self.request.GET.get(tag_search_taxid))),
+            )
+        
+        if search_queries:
+            search_queries = Q(*search_queries, _connector=Q.OR)
 
             references = (
                 ReferenceSourceFileMap.objects.filter(
+                    search_queries,
                     Q(reference_source_file__owner__id=user.pk)
                     | Q(reference_source_file__owner=None)
                 )
                 .order_by("reference_source__description", "reference_source__accid")
                 .distinct("reference_source__description", "reference_source__accid")
             )
-
-            references = references.filter(
-                Q(
-                    reference_source__description__icontains=self.request.GET.get(
-                        tag_search
-                    )
-                )
-                | Q(reference_source__accid__icontains=query_string)
-                | Q(
-                    reference_source__taxid__taxid__icontains=self.request.GET.get(
-                        tag_search
-                    )
-                )
-                | Q(
-                    reference_source_file__file__icontains=self.request.GET.get(
-                        tag_search
-                    )
-                )
-            ) 
-
+        
         summary = {
             "total": references.count(),
             "accession_id": references.values_list("reference_source__accid", flat=True)
@@ -2089,6 +2140,7 @@ class ReferenceManagement(BaseBreadcrumbMixin, LoginRequiredMixin, generic.Creat
 
 
 def check_metadata_table_clean(metadata_table_file) -> Optional[pd.DataFrame]:
+
     """
     check metadata table
     """
@@ -2765,9 +2817,9 @@ class Sample_detail(BaseBreadcrumbMixin, LoginRequiredMixin, generic.CreateView)
         #####
         run_detail = RunDetail.objects.get(sample=sample_main, run=run_main_pipeline)
         #
+        from pathogen_identification.models import TelevirRunQcStack
         from pathogen_identification.utilities.utilities_pipeline import \
             Utils_Manager
-        from pathogen_identification.models import TelevirRunQcStack
 
         utils_manager = Utils_Manager()
         params_df = utils_manager.get_leaf_parameters(
@@ -2815,6 +2867,24 @@ class Sample_detail(BaseBreadcrumbMixin, LoginRequiredMixin, generic.CreateView)
             for report_group in report_groups
         }
 
+        overall_total_private = sum(
+            (report_group.private_counts or 0) for report_group in sorted_reports
+        )
+
+        for report_group, report_list in sorted_reports.items():
+            report_summary = summarize_reports(list(report_list))
+            report_group.windows_covered = report_summary["windows_covered"]
+            report_group.windows_covered_percent = report_summary["windows_covered_percent"]
+            report_group.windows_covered_class = report_summary["windows_covered_class"]
+            report_group.mapped_reads = report_summary["mapped_reads"]
+            report_group.mapped_contigs = report_summary["mapped_contigs"]
+            report_group.workflow_count = report_summary["workflow_count"]
+            report_group.total_private_percent = (
+                round(100 * (report_group.private_counts or 0) / overall_total_private, 1)
+                if overall_total_private
+                else 0
+            )
+
         reported_taxa = {
             report_group: report_group.main_species for report_group in report_groups
         }
@@ -2857,12 +2927,98 @@ class Sample_detail(BaseBreadcrumbMixin, LoginRequiredMixin, generic.CreateView)
         ### Reads Processing
         sample_retrieve = SampleReadsRetrieve(sample_main.sample)
         parameter_set = run_main_pipeline.parameter_set
-        
-        processed_reads = sample_retrieve.parameter_set_processed_reads(parameter_set)
-        if len(processed_reads) > 0:
-            processed_reads = processed_reads[0]
-        else:
-            processed_reads = None
+
+        run_reads_register = RunReadsRegister.objects.filter(
+            run=run_main_pipeline
+        ).first()
+        processed_reads = (
+            sample_retrieve.register_processed_reads(run_reads_register)
+            if run_reads_register is not None
+            else None
+        )
+
+        paired_reads = bool(
+            run_main_pipeline.sample
+            and run_main_pipeline.sample.sample.is_valid_2
+        )
+
+        preprocessing_downloads = []
+        seen_preprocessing_paths = set()
+
+        def add_preprocessing_download(label, r1, r2):
+            entry = {"label": label, "r1": None, "r2": None}
+            if SampleReadsRetrieve._safe_exists(r1):
+                entry["r1"] = r1
+            if paired_reads and SampleReadsRetrieve._safe_exists(r2):
+                entry["r2"] = r2
+            if entry["r1"] is None and entry["r2"] is None:
+                return
+            key = (entry["r1"], entry["r2"])
+            if key in seen_preprocessing_paths:
+                return
+            seen_preprocessing_paths.add(key)
+            preprocessing_downloads.append(entry)
+
+        def derive_excluded(register_value, kept_path, kept_suffix, excluded_suffix):
+            if SampleReadsRetrieve._safe_exists(register_value):
+                return register_value
+            if kept_path and kept_path.endswith(kept_suffix):
+                candidate = kept_path[: -len(kept_suffix)] + excluded_suffix
+                if SampleReadsRetrieve._safe_exists(candidate):
+                    return candidate
+            return None
+
+        add_preprocessing_download(
+            "Processed (final)",
+            run_main_pipeline.processed_reads_r1,
+            run_main_pipeline.processed_reads_r2,
+        )
+        if run_reads_register is not None:
+            add_preprocessing_download(
+                "Enriched",
+                run_reads_register.enriched_reads_r1,
+                run_reads_register.enriched_reads_r2,
+            )
+            add_preprocessing_download(
+                "Enriched — filtered out",
+                derive_excluded(
+                    run_reads_register.enriched_excluded_reads_r1,
+                    run_reads_register.enriched_reads_r1,
+                    ".enriched.fastq.gz",
+                    ".enriched_excluded.fastq.gz",
+                ),
+                derive_excluded(
+                    run_reads_register.enriched_excluded_reads_r2,
+                    run_reads_register.enriched_reads_r2,
+                    ".enriched.fastq.gz",
+                    ".enriched_excluded.fastq.gz",
+                ),
+            )
+            add_preprocessing_download(
+                "Depleted",
+                run_reads_register.depleted_reads_r1,
+                run_reads_register.depleted_reads_r2,
+            )
+            add_preprocessing_download(
+                "Depleted — filtered out",
+                derive_excluded(
+                    run_reads_register.depleted_excluded_reads_r1,
+                    run_reads_register.depleted_reads_r1,
+                    ".depleted.fastq.gz",
+                    ".depleted_excluded.fastq.gz",
+                ),
+                derive_excluded(
+                    run_reads_register.depleted_excluded_reads_r2,
+                    run_reads_register.depleted_reads_r2,
+                    ".depleted.fastq.gz",
+                    ".depleted_excluded.fastq.gz",
+                ),
+            )
+            add_preprocessing_download(
+                "QC",
+                run_reads_register.qc_reads_r1,
+                run_reads_register.qc_reads_r2,
+            )
 
         context = {
             "crumbs": self.crumbs,
@@ -2879,6 +3035,7 @@ class Sample_detail(BaseBreadcrumbMixin, LoginRequiredMixin, generic.CreateView)
             "classification_reports": classifier_outputs,
             "remapping_performed": remapping_performed,
             "qc_processing": processed_reads,
+            "preprocessing_downloads": preprocessing_downloads,
             "sample": sample_name,
             "run_main": run_main_pipeline,
             "run_detail": run_detail,
@@ -3034,88 +3191,11 @@ class Sample_ReportCombined(LoginRequiredMixin, generic.CreateView):
 
         if latest_report_aggregate is None:
             latest_report_aggregate = ReportAggregateEmpty()    
-            report_groups = ReportGroup.objects.none()
-        else:
-            report_groups = ReportGroup.objects.filter(
-                aggregator=latest_report_aggregate
-            )
-        clade_heatmap_json = json.dumps(latest_report_aggregate.overlap_heatmap_json) if latest_report_aggregate.overlap_heatmap_path else None
 
-        sorted_reports = {
-            report_group: ReportList(list(report_group.reports.all())).fetch_report_data(report_group).sort_group_by_private_reads()
-            for report_group in report_groups
-        }
+        clade_heatmap_json = latest_report_aggregate.clade_heatmap_json
+        report_taxa = SampleReferenceManager.aggregate_report_taxa(sample)
 
-        reported_taxa = {
-            report_group: report_group.main_species for report_group in report_groups
-        }
-
-        # group reports by main species and sort by private reads availability
-        report_taxa = {
-            species: {
-                "species": species,
-                "report_groups": {
-                    rg: sorted_reports[rg] for rg in report_groups if rg.main_species == species
-                },
-                "total_private_counts": sum(
-                    rg.private_counts_safe for rg in report_groups if rg.main_species == species
-                )
-            }
-            for species in set(reported_taxa.values()) if species is not None
-        }
-
-        if latest_report_aggregate.overlap_heatmap_path is not None:
-            group_map = {}
-
-            for taxon_report in report_taxa.values():
-                for gp in taxon_report["report_groups"].keys():
-                    group_map[gp.name] = taxon_report['species']
-                taxon_report['taxon_heatmap_json'] = []
-            
-            if latest_report_aggregate.overlap_heatmap_json is not None:
-                for cell in latest_report_aggregate.overlap_heatmap_json:
-                    if group_map.get(cell['x']) == group_map.get(cell['y']):
-                        taxon = group_map.get(cell['x'])
-                        if taxon is None:
-                            continue
-                        report_taxa[taxon]['taxon_heatmap_json'].append(cell)
-            
-            for taxon_report in report_taxa.values():
-                if len(taxon_report['taxon_heatmap_json']) == 0 or len(taxon_report['report_groups']) == 1:
-                    taxon_report['taxon_heatmap_json'] = None
-                else:
-                    taxon_report['taxon_heatmap_json'] = json.dumps(taxon_report['taxon_heatmap_json'])
-
-        report_taxa = list(report_taxa.values())
-        for taxon_report in report_taxa:
-            taxon_report['any_in_control'] = any(
-                report.control_flag == FinalReport.CONTROL_FLAG_PRESENT for report_list in taxon_report['report_groups'].values() for report in report_list
-            )
-
-        if any(species is None for species in reported_taxa.values()):
-            unassigned = {
-                "species": {"name": "Unassigned", "taxid": None},
-                "report_groups": {
-                    rg: sorted_reports[rg] for rg in report_groups if rg.main_species is None
-                },
-                "total_private_counts": sum(
-                    rg.private_counts_safe for rg in report_groups if rg.main_species is None
-                ),
-                "any_in_control": False
-            }
-            unassigned["any_in_control"] = all(
-                report.control_flag == FinalReport.CONTROL_FLAG_PRESENT for report_list in unassigned['report_groups'].values() for report in report_list
-            )
-            report_taxa.append(unassigned)
-        
-        
-        
-        report_taxa = sorted(report_taxa, key=lambda x: len(x["report_groups"]), reverse=True)
-        report_taxa = sorted(report_taxa, key=lambda x: x["total_private_counts"], reverse=True)
-
-        private_reads_available = any(
-            report_group.private_reads_available for report_group in report_groups
-        )
+        private_reads_available = latest_report_aggregate.private_reads_available
 
         #### graph
         graph_progress = TreeProgressGraph(sample)
@@ -3135,7 +3215,7 @@ class Sample_ReportCombined(LoginRequiredMixin, generic.CreateView):
             "nav_project": True,
             "graph_json": graph_json,
             "sort_performed": latest_report_aggregate.sort_performed,
-            "groups_count": len(sorted_reports),
+            "groups_count": latest_report_aggregate.report_groups.count(),
             "min_shared_reads": round(
                 latest_report_aggregate.shared_proportion_threshold * 100, 2
             ),
@@ -3326,6 +3406,14 @@ def download_file_igv(requestdst):
         return HttpResponseNotFound("file not found")
 
 
+def _path_within(target, root):
+    try:
+        return os.path.commonpath([target, root]) == root
+    except ValueError:
+        return False
+
+
+@login_required
 def download_file(requestdst):
     """download fasta file"""
 
@@ -3340,17 +3428,39 @@ def download_file(requestdst):
             if "//" in filepath:
                 filepath = "/" + filepath.split("//")[1]
 
-            if not os.path.isfile(filepath):
+            target = os.path.realpath(filepath)
+
+            allowed_roots = [
+                os.path.realpath(
+                    os.path.join(
+                        MEDIA_ROOT,
+                        PICS.televir_subdirectory,
+                        str(requestdst.user.pk),
+                    )
+                ),
+                os.path.realpath(
+                    os.path.join(
+                        STATIC_ROOT,
+                        PICS.televir_subdirectory,
+                        str(requestdst.user.pk),
+                    )
+                ),
+            ]
+
+            if not any(_path_within(target, root) for root in allowed_roots):
+                return HttpResponseForbidden("file not owned by user")
+
+            if not os.path.isfile(target):
                 return HttpResponseNotFound(f"file {filepath} not found")
 
-            path = open(filepath, "rb")
+            path = open(target, "rb")
             # Set the mime type
-            mime_type, _ = mimetypes.guess_type(filepath)
+            mime_type, _ = mimetypes.guess_type(target)
             # Set the return value of the HttpResponse
             response = HttpResponse(path, content_type=mime_type)
             # Set the HTTP header for sending to browser
             response["Content-Disposition"] = (
-                "attachment; filename=%s" % os.path.basename(filepath)
+                "attachment; filename=%s" % os.path.basename(target)
             )
             # Return the response value
             return response

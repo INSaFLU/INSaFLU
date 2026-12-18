@@ -16,14 +16,18 @@
 
 {% block content %}
 
-<script src="https://cdn.jsdelivr.net/npm/igv@2.15.5/dist/igv.min.js"></script>
+{% if igv_error %}
+<div class="alert alert-warning" role="alert">{{ igv_error }}</div>
+{% else %}
+
+<script src="{% static 'vendor/igv/igv.min.js' %}"></script>
 
 <div id="igvDiv" style="padding-top: 10px; border:1px solid lightgray"></div>
 
 <script type="text/javascript">
     var options = {
         genome: "{{ igv_genome.reference_name }}",
-        locus: "chr1:1-100",
+        {% if igv_genome.locus %}locus: "{{ igv_genome.locus }}",{% endif %}
         reference: {
             id: "{{ igv_genome.reference_name }}",
             fastaURL: "{{ igv_genome.reference }}",
@@ -45,5 +49,6 @@
     var igvDiv = document.getElementById("igvDiv");
     igv.createBrowser(igvDiv, options);
 </script>
+{% endif %}
     
 {% endblock %}

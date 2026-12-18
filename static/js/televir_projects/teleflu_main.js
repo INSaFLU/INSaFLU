@@ -67,8 +67,8 @@ var load_teleflu_workflows = function () {
                 workflowTitle.append(workflowName);
     
                 var stepContainer = $('<div>').addClass('step-container');
-                workflow.modules.forEach(function(step) {
-                    var stepCircleDisplay = $('<div>').addClass('step-circle-display ' + step.available).attr('title', step.module).attr('data-parameters', step.parameters).text(step.short_name);
+                workflow.modules.forEach(function (step) {
+                    var stepCircleDisplay = $('<div>').addClass('step-circle-display ' + step.available).attr('title', step.module).attr('data-parameters', step.commands).text(step.short_name);
                     var parametersContainerHover = $('<div>').addClass('parameters-container-hover');
                     stepCircleDisplay.append(parametersContainerHover);
                     // Add onclick event
@@ -124,6 +124,20 @@ var load_teleflu_workflows = function () {
                     workflowIgvButton.setAttribute('aria-hidden', 'true');
                     mappingIgv.append(workflowIgvButton);
 
+
+                    var workflowIgvExcizedButton = document.createElement('a');
+                    workflowIgvExcizedButton.href = 'teleflu_excized_igv/' + workflow.pk;
+                    workflowIgvExcizedButton.className = 'stackSamplesIGV workflowIGVButton';
+                    workflowIgvExcizedButton.target = '_blank';
+                    workflowIgvExcizedButton.title = 'Workflow IGV';
+                    workflowIgvExcizedButton.style.fontWeight = 'bold'; // Make the text bold
+                    //workflowIgvExcizedButton.style.fontSize = 'small'; // Make the text smaller
+                    workflowIgvExcizedButton.textContent = 'IEGV';
+                    workflowIgvExcizedButton.style.backgroundColor = 'transparent'; // Remove the background color
+                    workflowIgvExcizedButton.setAttribute('aria-hidden', 'true');
+                    mappingIgv.append(workflowIgvExcizedButton);
+
+
                     // button to download a zip file with all mapping files 
                     var downloadMappingButton = document.createElement('a');
                     downloadMappingButton.href = 'teleflu_mapping_files/' + workflow.pk;
@@ -143,7 +157,7 @@ var load_teleflu_workflows = function () {
                     mappingIgv.append(stackSamplesVariantIgv);
                     mappingIgv.append(stackSamplesVCF);
                 }
-    
+
                 workflowContainerAction.append(workflowTitle, stepContainer, workflowInfo, mappingIgv);
                 if (workflow.running_or_queued == true) {
                     var spinnerContainer = $('<div class="spinner-container"></div>');
@@ -153,6 +167,13 @@ var load_teleflu_workflows = function () {
                     spinnerContainer.append(spinner);
                     // Append the div to the workflow container
                     workflowContainerAction.append(spinnerContainer);
+                }
+
+                if (workflow.running_or_queued == true) {
+                    var killContainer = $('<div class="kill-container"></div>');
+                    var killWorkflowButton = $('<i>').attr('workflow-id', workflow.pk).addClass('killWorkflowButton fa fa-power-off').attr('data-toggle', 'modal').attr('data-target', '#id_kill_teleflu_modal').attr('title', 'Kill Workflow');
+                    killContainer.append(killWorkflowButton);
+                    workflowContainerAction.append(killContainer);
                 }
                 
                 /// Summary List
@@ -166,7 +187,7 @@ var load_teleflu_workflows = function () {
 
                 // Create header row
                 var headerRow = document.createElement('tr');
-                var headers = ['Sample', 'Mapped', 'Success', 'Coverage', 'Windows Covered', 'Depth', 'Mapped Reads', 'Start ::', 'Mapped ::', 'Error Rate'];
+                var headers = ['Sample', 'Mapped', 'Success', 'Coverage', 'Windows Covered', 'Depth', 'Mapped Reads', 'Start ::', 'Mapped ::', 'Error Rate', "BAM Files", "Run Details"];
 
                 headers.forEach(function(header) {
                     var th = document.createElement('th');
@@ -324,7 +345,7 @@ var load_teleflu_workflows = function () {
 
 // Function to generate TSV data
 function generateTSVData(sampleSummary) {
-    var headers = ['Sample', 'Reference', 'Leaf', 'Mapped', 'Success', 'Coverage', 'Windows Covered', 'Depth', 'Mapped Reads', 'Start ::', 'Mapped ::', 'Error Rate'];
+    var headers = ['Sample', 'Reference', 'Leaf', 'Mapped', 'Success', 'Coverage', 'Windows Covered', 'Depth', 'Mapped Reads', 'Start ::', 'Mapped ::', 'Error Rate', 'BAM Files', 'Run Details'];
     var tsvContent = headers.join('\t') + '\n'; // Header row
 
     for (var sample in sampleSummary) {
@@ -389,6 +410,10 @@ var addToProject = function (workflow, project_id) {
     });
 }
 
+function clearWorkflowList() {
+    $('#workflow-list').empty();
+}
+
 
 var buttons_background = function () {
     $("#id-insaflu-button").click(function () {
@@ -420,7 +445,7 @@ var buttons_background = function () {
 
     $("#id-map-button").click(function () {
         var workflow = $(this).attr('workflow');
-        var url = $(this).attr('utl');
+        var url = $(this).attr('mapping-url');
         var project_id = $('.workflow-main').attr('project_id');
         var csrf = $('.workflow-main').attr('csrf');
 
@@ -437,6 +462,8 @@ var buttons_background = function () {
                 if (data["is_ok"] === true) {
                     alert('Workflow mapped to project');
                     //location.reload();
+                    clearWorkflowList(); // Clear the workflow list before reloading
+                    load_teleflu_workflows(); // Refresh the workflow list
                     console.log('Workflow mapped to project');
                 } else if (data["is_empty"] === true) {
                     alert('No samples to map.');

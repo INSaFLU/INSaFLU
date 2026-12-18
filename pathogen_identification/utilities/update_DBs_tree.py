@@ -2,7 +2,7 @@ import datetime
 import os
 import sys
 from ast import Param
-from typing import Type
+from typing import Optional, Tuple
 
 from django.contrib.auth.models import User
 from django.core.files import File
@@ -13,15 +13,16 @@ from pathogen_identification.models import (QC_REPORT, ClassifierOutput,
                                             ContigClassification, FinalReport,
                                             ParameterSet, PIProject_Sample,
                                             Projects, RawReference,
+                                            RawReferenceCompoundModel,
                                             ReadClassification,
                                             ReferenceContigs,
                                             ReferenceMap_Main, RunAssembly,
                                             RunDetail, RunIndex, RunMain,
-                                            RunReadsRegister, RunRemapMain,
-                                            RawReferenceCompoundModel)
+                                            RunReadsRegister, RunRemapMain)
 from pathogen_identification.modules.object_classes import Sample_runClass
 from pathogen_identification.modules.remap_class import Mapping_Instance
-from pathogen_identification.modules.run_main import RunEngine_class, RunMainTree_class
+from pathogen_identification.modules.run_main import (RunEngine_class,
+                                                      RunMainTree_class)
 
 #from pathogen_identification.utilities.update_DBs import (Update_Run_QC,
 #                                                          get_run_parents)
@@ -39,6 +40,13 @@ def get_run_parents(run_class: RunMainTree_class, parameter_set: ParameterSet) -
         name=run_class.project_name, owner=user, is_deleted=False
     )
 
+    if run_class.run_type == run_class.RUN_TYPE_COMBINED_MAPPING:
+        run_type = RunMain.RUN_TYPE_COMBINED_MAPPING
+    elif run_class.run_type == run_class.RUN_TYPE_SCREENING:
+        run_type = RunMain.RUN_TYPE_SCREENING
+    else:
+        run_type = RunMain.RUN_TYPE_PIPELINE
+
     sample = run_class.sample_registered
 
     try:
@@ -48,11 +56,10 @@ def get_run_parents(run_class: RunMainTree_class, parameter_set: ParameterSet) -
             )
         else:
             runmain = RunMain.objects.get(
-                project=project,
-                # suprun=run_class.suprun,
                 sample=sample,
-                # run_class.prefix,
                 parameter_set=parameter_set,
+                project=project,
+                run_type=run_type
             )
 
     except RunMain.DoesNotExist:
@@ -216,7 +223,7 @@ def Update_QC_report(sample_class: Sample_runClass, parameter_set: ParameterSet)
 
 
 @transaction.atomic
-def Update_RunMain_Initial(run_class: RunMainTree_class, parameter_set: ParameterSet):
+def Update_RunMain_Initial(run_class: RunMainTree_class, parameter_set: ParameterSet) -> Tuple[bool, None | RunMain]:
     """get run data
     Update ALL run TABLES:
     - RunMain,
@@ -224,18 +231,31 @@ def Update_RunMain_Initial(run_class: RunMainTree_class, parameter_set: Paramete
     :return: run_data
     """
 
+    print("########### UPDATING RUN TABLES FOR SAMPLE: ", run_class.sample_name, " ##############")
+    print("# run pk is: ", run_class.run_pk)
+
     try:
         with transaction.atomic():
-            Update_RunMain(run_class, parameter_set)
+            print("run type is: ", run_class.run_type)
+            if run_class.run_type in [
+                run_class.RUN_TYPE_MAPPING_REQUEST,
+                run_class.RUN_TYPE_SCREENING,
+                run_class.RUN_TYPE_COMBINED_MAPPING,
+                run_class.RUN_TYPE_PANEL_MAPPING,
+            ]:
+                run_main = Update_RunMain_noCheck(run_class, parameter_set)
+            else:
+                run_main = Update_RunMain(run_class, parameter_set)
+        print(f"##############  Successfully run {run_main.pk} for sample {run_class.sample_name} ##############")
 
-        return True
+        return True, run_main
 
     except Exception as e:
         import traceback
         traceback.print_exc()
         print(e)
         print(f"failed to update sample {run_class.sample_name}")
-        return False
+        return False, None
 
 
 @transaction.atomic
@@ -304,6 +324,7 @@ def Update_Classification(
     try:
         with transaction.atomic():
             Update_RunMain_noCheck(run_class, parameter_set, tag=tag)
+            Update_Run_Detail_noCheck(run_class, parameter_set)
             Update_Run_Classification(run_class, parameter_set)
 
         return True
@@ -454,21 +475,17 @@ def RunIndex_Update_Retrieve_Key(project_name, sample_name):
     return new_name
 
 
-def Update_RunMain(run_class: RunMainTree_class, parameter_set: ParameterSet):
+def Update_RunMain(run_class: RunMainTree_class, parameter_set: ParameterSet) -> RunMain:
     """update run data for run_class. Update run_class.run_data.
 
     :param run_class:
-    :return: None
+    :return: run_data
     """
     user = run_class.owner
     project = Projects.objects.get(
         name=run_class.project_name, owner=user, is_deleted=False
     )
 
-    # sample = PIProject_Sample.objects.get(
-    #    name=run_class.sample.sample_name,
-    #    project=project,
-    # )
     sample = run_class.sample_registered
 
     reads_after_processing = run_class.sample.reads_after_processing
@@ -492,7 +509,6 @@ def Update_RunMain(run_class: RunMainTree_class, parameter_set: ParameterSet):
         run_type = RunMain.RUN_TYPE_SCREENING
     else:
         run_type = RunMain.RUN_TYPE_PIPELINE
-    
 
     try:
         if run_class.run_pk is not None:
@@ -502,9 +518,9 @@ def Update_RunMain(run_class: RunMainTree_class, parameter_set: ParameterSet):
         else:
             runmain = RunMain.objects.get(
                 project__name=run_class.sample.project_name,
-                suprun=run_class.suprun,
+                #suprun=run_class.suprun,
                 sample=sample,
-                name=run_class.prefix,
+                #name=run_class.prefix,
                 parameter_set=parameter_set,
                 run_type=run_type,
             )
@@ -540,31 +556,42 @@ def Update_RunMain(run_class: RunMainTree_class, parameter_set: ParameterSet):
             last_modified=str(datetime.datetime.now()),
             # static_dir=run_class.static_dir,
         )
-
+        
+        run_class.run_pk = runmain.pk
         runmain.save()
 
     try:
         run_read_register = RunReadsRegister.objects.get(run=runmain)
-        run_read_register.qc_reads_r1 = run_class.sample.r1.clean
-        run_read_register.qc_reads_r2 = run_class.sample.r2.clean
+        run_read_register.qc_reads_r1 = run_class.sample.r1.clean_filepath
+        run_read_register.qc_reads_r2 = run_class.sample.r2.clean_filepath
         run_read_register.enriched_reads_r1 = run_class.sample.r1.enriched
         run_read_register.enriched_reads_r2 = run_class.sample.r2.enriched
+        run_read_register.enriched_excluded_reads_r1 = run_class.sample.r1.enriched_excluded
+        run_read_register.enriched_excluded_reads_r2 = run_class.sample.r2.enriched_excluded
         run_read_register.depleted_reads_r1 = run_class.sample.r1.depleted
         run_read_register.depleted_reads_r2 = run_class.sample.r2.depleted
+        run_read_register.depleted_excluded_reads_r1 = run_class.sample.r1.depleted_excluded
+        run_read_register.depleted_excluded_reads_r2 = run_class.sample.r2.depleted_excluded
         run_read_register.save()
 
     except RunReadsRegister.DoesNotExist:
         run_read_register = RunReadsRegister(
             run=runmain,
-            qc_reads_r1=run_class.sample.r1.clean,
-            qc_reads_r2=run_class.sample.r2.clean,
+            qc_reads_r1=run_class.sample.r1.clean_filepath,
+            qc_reads_r2=run_class.sample.r2.clean_filepath,
             enriched_reads_r1=run_class.sample.r1.enriched,
             enriched_reads_r2=run_class.sample.r2.enriched,
+            enriched_excluded_reads_r1=run_class.sample.r1.enriched_excluded,
+            enriched_excluded_reads_r2=run_class.sample.r2.enriched_excluded,
             depleted_reads_r1=run_class.sample.r1.depleted,
             depleted_reads_r2=run_class.sample.r2.depleted,
+            depleted_excluded_reads_r1=run_class.sample.r1.depleted_excluded,
+            depleted_excluded_reads_r2=run_class.sample.r2.depleted_excluded,
         )
 
         run_read_register.save()
+    
+    return runmain
 
 
 def Sample_update_combinations(run_class: RunMainTree_class):
@@ -583,7 +610,7 @@ def Sample_update_combinations(run_class: RunMainTree_class):
     sample.save()
 
 
-def get_run_parents_and_reads(run_class: RunMainTree_class, parameter_set: ParameterSet):
+def get_run_parents_and_reads(run_class: RunMainTree_class, parameter_set: ParameterSet) -> Tuple[Optional[PIProject_Sample], Optional[RunMain], Optional[Projects], Optional[RunReadsRegister]]:
 
     sample, runmain, project = get_run_parents(run_class, parameter_set)
 
@@ -600,7 +627,7 @@ def get_run_parents_and_reads(run_class: RunMainTree_class, parameter_set: Param
 
 def Update_RunMain_noCheck(
     run_class: RunMainTree_class, parameter_set: ParameterSet, tag="secondary"
-):
+) -> Optional[RunMain]:
     """update run data for run_class. Update run_class.run_data.
 
     :param run_class:
@@ -611,7 +638,7 @@ def Update_RunMain_noCheck(
     )
 
     if sample is None or runmain is None:
-        return
+        return None
 
     reads_after_processing = run_class.sample.reads_after_processing
 
@@ -629,6 +656,9 @@ def Update_RunMain_noCheck(
     host_depletion_method = run_class.depletion_drone.classifier_method.name
     host_depletion = run_class.depletion_drone.deployed
 
+    assembly_exists = run_class.assembly_drone.assembly_exists if run_class.assembly_drone is not None else False
+    reads_proc_percent = 0 if run_class.sample.reads_before_processing == 0 else (reads_after_processing / run_class.sample.reads_before_processing) * 100
+
     runmain.parameter_set = parameter_set
     runmain.suprun = run_class.suprun
     runmain.project = project
@@ -637,7 +667,7 @@ def Update_RunMain_noCheck(
     runmain.params_file_path = run_class.params_file_path
     runmain.processed_reads_r1 = run_class.sample.r1.current
     runmain.processed_reads_r2 = run_class.sample.r2.current
-    runmain.assembly_performed = run_class.assembly_drone.assembly_exists
+    runmain.assembly_performed = assembly_exists
     runmain.assembly_method = run_class.assembly_drone.assembly_method.name
     runmain.reads_after_processing = f"{reads_after_processing:,}"
     runmain.reads_proc_percent = round(reads_proc_percent, 2)
@@ -667,13 +697,19 @@ def Update_RunMain_noCheck(
     runmain.save()
 
     if run_read_register is not None:
-        run_read_register.qc_reads_r1 = run_class.sample.r1.clean
-        run_read_register.qc_reads_r2 = run_class.sample.r2.clean
+        run_read_register.qc_reads_r1 = run_class.sample.r1.clean_filepath
+        run_read_register.qc_reads_r2 = run_class.sample.r2.clean_filepath
         run_read_register.enriched_reads_r1 = run_class.sample.r1.enriched
         run_read_register.enriched_reads_r2 = run_class.sample.r2.enriched
+        run_read_register.enriched_excluded_reads_r1 = run_class.sample.r1.enriched_excluded
+        run_read_register.enriched_excluded_reads_r2 = run_class.sample.r2.enriched_excluded
         run_read_register.depleted_reads_r1 = run_class.sample.r1.depleted
         run_read_register.depleted_reads_r2 = run_class.sample.r2.depleted
+        run_read_register.depleted_excluded_reads_r1 = run_class.sample.r1.depleted_excluded
+        run_read_register.depleted_excluded_reads_r2 = run_class.sample.r2.depleted_excluded
         run_read_register.save()
+    
+    return runmain
 
 
 def Update_Run_Detail(run_class: RunMainTree_class, parameter_set: ParameterSet):

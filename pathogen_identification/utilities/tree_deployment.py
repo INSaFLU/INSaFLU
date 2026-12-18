@@ -22,6 +22,7 @@ from pathogen_identification.models import (FinalReport, ParameterSet,
 from pathogen_identification.modules.object_classes import Remap_Target
 from pathogen_identification.modules.remap_class import Mapping_Instance
 from pathogen_identification.modules.run_main import RunMainTree_class
+from pathogen_identification.televir_pipeline_makeup import Pipeline_Makeup
 from pathogen_identification.utilities.televir_parameters import \
     TelevirParameters
 from pathogen_identification.utilities.update_DBs_tree import (
@@ -29,11 +30,10 @@ from pathogen_identification.utilities.update_DBs_tree import (
     Update_RunMain_Initial, Update_RunMain_Secondary)
 from pathogen_identification.utilities.utilities_pipeline import (
     PipelineTree, Utils_Manager)
-from pathogen_identification.utilities.utilities_views import (
-    ReportSorter, final_report_best_cov_by_accid)
+from pathogen_identification.utilities.utilities_views import \
+    run_reference_overlap_analysis
 from settings.constants_settings import ConstantsSettings
 from utils.utils import Utils
-from pathogen_identification.televir_pipeline_makeup import Pipeline_Makeup
 
 
 def logger_copy(x, memo):
@@ -50,8 +50,8 @@ class PathogenIdentification_TreeDeployment(PathogenIdentificationDeploymentCore
     rdir: str
     threads: int
     run_engine: RunMainTree_class
-    params = dict
-    run_params_db = pd.DataFrame()
+    params: dict
+    run_params_db: pd.DataFrame
     pk: int
     username: str
     prepped: bool
@@ -80,6 +80,16 @@ class PathogenIdentification_TreeDeployment(PathogenIdentificationDeploymentCore
         self.sent = False
         self.assembly_udated = False
         self.classification_updated = False
+    
+    @property
+    def run_pk(self):
+        try:
+            if self.run_engine is not None:
+                return self.run_engine.run_pk      
+            return None
+        except Exception as e:
+            print(f"Error getting run_pk: {e}")
+            return None
 
 
 class Tree_Node:
@@ -91,7 +101,7 @@ class Tree_Node:
     software_tree_pk: int
     run_manager: PathogenIdentification_TreeDeployment
     tree_node: SoftwareTreeNode
-    parameter_set: ParameterSet
+    parameter_set: ParameterSet | None
 
     updated_classification: bool
     updated_assembly: bool
@@ -119,40 +129,8 @@ class Tree_Node:
         self.leaves = pipe_tree.leaves_from_node_using_graph(node_index)
 
     def run_reference_overlap_analysis(self):
-        # run = RunMain.objects.filter(parameter_set=self.parameter_set).first()
-
-        report_layout_params = TelevirParameters.get_report_layout_params(
-            project_pk=self.parameter_set.project.pk
-        )
-
-        runs = RunMain.objects.filter(parameter_set=self.parameter_set).exclude(run_type=RunMain.RUN_TYPE_STORAGE)
-        
-        for run in runs:
-
-            final_report = FinalReport.objects.filter(
-                sample=self.parameter_set.sample, run=run
-            ).order_by("-coverage")
-            #
-            report_sorter = ReportSorter(
-                self.parameter_set.sample, final_report, report_layout_params
-            )
-            report_sorter.sort_reports_save()
-            report_sorter.reports_aggregate_register(report_layout_params, run)
-
-        final_reports = FinalReport.objects.filter(
-            sample=self.parameter_set.sample
-        ).order_by("-coverage")
-        final_reports = final_report_best_cov_by_accid(final_reports)
-        print(final_reports)
-
-        report_sorter = ReportSorter(
-            self.parameter_set.sample, final_reports, report_layout_params
-        )
-
-        report_sorter.build_tree()
-        report_sorter.sort_reports_save()
-        report_sorter.reports_aggregate_register(report_layout_params)
-
+        return run_reference_overlap_analysis(self.parameter_set.sample, self.parameter_set)
+    
     def receive_run_manager(self, run_manager: PathogenIdentification_TreeDeployment):
         run_manager.prefix = f"run_leaf_{self.node_index}"
         run_manager.configure_constants()
@@ -161,6 +139,7 @@ class Tree_Node:
         run_manager.run_main_prep_check_first()
 
         self.run_manager = run_manager
+        return self
 
     def _is_node_leaf(self):
         return len(self.children) == 0
@@ -171,7 +150,6 @@ class Tree_Node:
         node_pk = pipe_tree.index_to_pk.get(self.node_index)
 
         if node_pk is None:
-
             raise ValueError("Node primary key not found")
         try:
             tree_node = SoftwareTreeNode.objects.get(
@@ -184,7 +162,7 @@ class Tree_Node:
 
     def setup_parameterset(
         self, project: Projects, sample: PIProject_Sample, node: SoftwareTreeNode
-    ):
+    ) -> ParameterSet | None:
 
         try:
             parameter_set = ParameterSet.objects.get(
@@ -208,12 +186,11 @@ class Tree_Node:
 
     def register(self, project: Projects, sample: PIProject_Sample, tree: PipelineTree):
         tree_node = self.generate_software_tree_node_entry(tree)
-        if tree_node is None:
-            return False
 
         parameter_set = self.setup_parameterset(project, sample, tree_node)
 
         self.parameter_set = parameter_set
+
 
     def register_finished(
         self, project: Projects, sample: PIProject_Sample, tree: PipelineTree
@@ -239,9 +216,29 @@ class Tree_Node:
         self.parameter_set.status = ParameterSet.STATUS_ERROR
         self.parameter_set.save()
 
-        # self.run_manager.delete_run()
+        if self.run_manager.run_pk == None:
+            return True
+
+        run = RunMain.objects.get(pk=self.run_manager.run_pk)
+        run.status = RunMain.STATUS_ERROR
+        run.save()
 
         return True
+    
+    def get_parameterset(
+        self, project: Projects, sample: PIProject_Sample, tree: PipelineTree
+    ):
+        tree_node = self.generate_software_tree_node_entry(tree)
+
+        if tree_node is None:
+            raise ValueError("Tree node not found for the given node index")
+
+        parameter_set = self.setup_parameterset(project, sample, tree_node)
+        if parameter_set is None:
+            raise ValueError("Parameter set could not be created or retrieved")
+        
+        self.parameter_set = parameter_set
+
 
     def register_running(
         self, project: Projects, sample: PIProject_Sample, tree: PipelineTree
@@ -289,7 +286,7 @@ class Tree_Node:
         arguments_df = arguments_df[arguments_df.parameter != "root"]
 
         if len(arguments_df) == 0:
-            return pd.DataFrame()
+            return pd.DataFrame(columns=["module", "parameter", "value"])
 
         module_df = arguments_df[arguments_df.flag == "module"]
         module = module_df.parameter.values[0]
@@ -483,6 +480,7 @@ class Tree_Progress:
             self.output_directory = temp_dir
 
         self.initialize_nodes()
+        
         self.determine_current_module_from_nodes()
 
     def setup_deployment_manager(self):
@@ -509,29 +507,41 @@ class Tree_Progress:
     def register_node_leaves(self, node: Tree_Node):
         if node.node_index in node.leaves:
             self.register_finished(node)
+            
+        for leaf in node.leaves:            
+            leaf_node = self.spawn_node_child_prepped(node, leaf)
+            #run_manager_copy = copy.deepcopy(node.run_manager)
+            #leaf_node.receive_run_manager(run_manager_copy)
+            self.register_node(leaf_node)
 
-        for leaf in node.leaves:
-            leaf_node = self.spawn_node_child(node, leaf)
-            _ = self.register_node_safe(leaf_node)
 
     def update_node_leaves_dbs(self, node: Tree_Node):
+        classifications_updated = []
+        assemblies_updated = []
         for leaf in node.leaves:
             leaf_node = self.spawn_node_child_prepped(node, leaf)
-            self.register_node(leaf_node)
+            run_manager_copy = copy.deepcopy(node.run_manager)
+            leaf_node.receive_run_manager(run_manager_copy)
+            leaf_node.get_parameterset(self.project, self.sample, self.tree)
+            leaf_node.branch = [x[0] for x in self.tree.paths_to_node(leaf_node.node_index)[0]]
+            leaf_node.parameters = leaf_node.determine_params(self.tree, self.sample)
+            leaf_node.run_manager.configure_constants()
+            leaf_node.run_manager.import_params(leaf_node.parameters)
             update_success = self.update_node_dbs(leaf_node)
-
+            
             if not update_success:
                 self.logger.warning(f"Node {leaf_node.node_index} failed to update databases")
                 leaf_node = self.spawn_node_child(node, leaf)
-                # self.submit_node_run(leaf_node)
+                # 
                 _ = leaf_node.register_failed(
                     self.project, self.sample, self.tree
                 )
 
-            node.run_manager.classification_updated = (
-                leaf_node.run_manager.classification_updated
-            )
-            node.run_manager.assembly_udated = leaf_node.run_manager.assembly_udated
+            classifications_updated.append(leaf_node.run_manager.classification_updated)
+            assemblies_updated.append(leaf_node.run_manager.assembly_udated)
+        
+        node.run_manager.classification_updated = any(classifications_updated)
+        node.run_manager.assembly_udated = any(assemblies_updated)
 
     def register_finished(self, node: Tree_Node):
         self.logger.info(f"Registering node {node.node_index} as finished")
@@ -561,6 +571,18 @@ class Tree_Progress:
                 self.project, self.sample, self.tree
             )
 
+    def register_failed_leaves(self):
+        for node in self.current_nodes:
+            if node.node_index in node.leaves:
+                registration_success = node.register_failed(
+                    self.project, self.sample, self.tree
+                )
+            for leaf in node.leaves:
+                leaf_node = self.spawn_node_child(node, leaf)
+                registration_success = leaf_node.register_failed(
+                    self.project, self.sample, self.tree
+                )
+
     def initialize_nodes(self):
         origin_node = Tree_Node(
             self.tree,
@@ -571,9 +593,9 @@ class Tree_Progress:
 
         run_manager = self.setup_deployment_manager()
 
-        origin_node.receive_run_manager(run_manager)
-
+        origin_node = origin_node.receive_run_manager(run_manager)
         self.register_node_leaves(origin_node)
+        self.update_node_leaves_dbs(origin_node)
 
         self.current_nodes = [origin_node]
 
@@ -638,13 +660,18 @@ class Tree_Progress:
 
         return registraction_success
 
-    def update_node_dbs(self, node: Tree_Node, step="initial"):
+    def update_node_dbs(self, node: Tree_Node):
 
         try:
-            db_updated = Update_RunMain_Initial(
+            db_updated, run_main = Update_RunMain_Initial(
                 node.run_manager.run_engine, node.parameter_set
             )
-            if not db_updated:
+
+            if run_main is not None:
+                node.run_manager.run_engine.run_pk = run_main.pk
+
+            if not db_updated or run_main is None:
+                print(f"Node {node.node_index} failed to update RunMain_Initial")
                 return False
 
             if (
@@ -658,6 +685,7 @@ class Tree_Progress:
                 node.run_manager.run_engine, node.parameter_set
             )
             if not db_updated:
+                print(f"Node {node.node_index} failed to update RunMain_Secondary")
                 return False
 
             if (
@@ -1033,9 +1061,13 @@ class Tree_Progress:
         for node in self.current_nodes:
             for leaf in node.leaves:
                 leaf_node = self.spawn_node_child(node, leaf)
-                _ = leaf_node.register_running(self.project, self.sample, self.tree)
-                leaf_node.run_reference_overlap_analysis()
-                _ = self.register_finished(leaf_node)
+                try:
+                    _ = leaf_node.register_running(self.project, self.sample, self.tree)
+                    leaf_node.run_reference_overlap_analysis()
+                    _ = self.register_finished(leaf_node)
+                except Exception as e:
+                    leaf_node.register_failed(self.project, self.sample, self.tree)
+
 
     def calculate_report_overlaps_runs(self):
         for node in self.current_nodes:
@@ -1079,6 +1111,8 @@ class Tree_Progress:
         action = map_actions[self.current_module]
 
         action()
+
+        print(f"Current module: {self.current_module}, current nodes: {[node.node_index for node in self.current_nodes]}")
 
         for node in self.current_nodes:
             if self.classification_monitor.ready_to_merge(node):

@@ -166,10 +166,10 @@ class Command(BaseCommand):
                     for run in runs:
                         run.Submit()
                 # graph_progress.generate_graph()
-                set_control_reports(project.pk)
 
             reference_utils = RawReferenceUtils(target_sample)
             _ = reference_utils.create_compound_references()
+            set_control_reports(project.pk)
 
             _ = process_SGE.set_submit_televir_sort_pisample_reports(
                 user=user,

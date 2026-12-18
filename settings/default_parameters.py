@@ -2511,7 +2511,7 @@ class DefaultParameters(object):
         parameter.sequence_out = 1
         parameter.range_available = "[50:500]"
         parameter.range_max = "500"
-        parameter.range_min = "50"
+        parameter.range_min = "30"
         parameter.description = (
             "filter: minimum length of the read to be kept. (Defaults to 100)"
         )
